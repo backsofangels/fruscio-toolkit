@@ -35,12 +35,12 @@ CHAPTER = (
 FONT_OBFUSCATION = "http://www.idpf.org/2008/embedding"
 
 
-def make_epub(path: Path, encryption_algorithm: str = "") -> str:
+def make_epub(path: Path, encryption_algorithm: str = "", chapter: str = CHAPTER) -> str:
     """Write a minimal one-chapter EPUB (deliberately not compressed, mimetype last)."""
     files = {
         "META-INF/container.xml": CONTAINER,
         "content.opf": OPF,
-        "c1.xhtml": CHAPTER,
+        "c1.xhtml": chapter,
         "mimetype": "application/epub+zip",
     }
     if encryption_algorithm:

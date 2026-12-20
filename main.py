@@ -12,13 +12,19 @@ Usage:
     python main.py around-the-world.epub --lang it
     python main.py around-the-world.epub --epub2-compat
     python main.py around-the-world.epub --validate
+    python main.py around-the-world.epub --in-place
+    python main.py --audit books/ --csv audit.csv
+    python main.py --batch-input books/ --batch-output cleaned/ --skip-existing --csv summary.csv
+    python main.py --batch-input books/ --in-place
 """
 
 import argparse
 import sys
 from pathlib import Path
 
+from nosferatu_fixer.audit import audit_dir, print_audit, save_audit_csv
 from nosferatu_fixer.core import PipelineReport
+from nosferatu_fixer.core.epub_utils import install_output
 from nosferatu_fixer.core.file_manager import PipelineFileTracker
 from nosferatu_fixer.batch_processor import BatchProcessor
 from nosferatu_fixer.pipeline import (
@@ -28,6 +34,10 @@ from nosferatu_fixer.pipeline import (
 
 
 def main():
+    # Redirected stdout on Windows is cp1252: a "✓" in a summary used to crash the run
+    sys.stdout.reconfigure(errors="replace")
+    sys.stderr.reconfigure(errors="replace")
+
     parser = argparse.ArgumentParser(
         description="Transform wild EPUB (Gutenberg/Calibre) into clean Standard Ebooks EPUB"
     )
@@ -125,6 +135,34 @@ def main():
     )
     
     parser.add_argument(
+        "--audit",
+        default=None,
+        metavar="DIR",
+        help="Diagnose every EPUB in DIR (Phase 0 only, writes nothing), worst first"
+    )
+
+    parser.add_argument(
+        "--csv",
+        default=None,
+        metavar="PATH",
+        help="With --audit or --batch-input: also save the results as a CSV file"
+    )
+
+    parser.add_argument(
+        "--skip-existing",
+        action="store_true",
+        help="Batch mode: skip books already done (output not older than input; "
+             "with --in-place: a .orig backup exists)"
+    )
+
+    parser.add_argument(
+        "--in-place",
+        action="store_true",
+        help="Overwrite the input EPUB, keeping the original as <name>.epub.orig "
+             "(no --output / --batch-output)"
+    )
+
+    parser.add_argument(
         "--keep-toc-format",
         action="store_true",
         help="Keep original TOC format (NCX for EPUB2, nav.xhtml for EPUB3) instead of regenerating both"
@@ -135,16 +173,35 @@ def main():
     if args.epub2_compat:
         print("Warning: --epub2-compat is not implemented yet and is ignored", file=sys.stderr)
 
+    if args.in_place and (args.output or args.batch_output):
+        print("Error: --in-place cannot be combined with --output or --batch-output", file=sys.stderr)
+        sys.exit(1)
+
+    # ========== AUDIT MODE ==========
+    if args.audit:
+        try:
+            rows = audit_dir(Path(args.audit))
+        except ValueError as e:
+            print(f"Error: {e}", file=sys.stderr)
+            sys.exit(1)
+        print_audit(rows)
+        if args.csv:
+            save_audit_csv(rows, args.csv)
+            print(f"CSV saved to: {args.csv}")
+        sys.exit(0)
+
     # ========== BATCH MODE ==========
     if args.batch_input:
-        if not args.batch_output:
-            print("Error: --batch-output required when using --batch-input", file=sys.stderr)
+        if not args.batch_output and not args.in_place:
+            print("Error: --batch-output (or --in-place) required when using --batch-input", file=sys.stderr)
             sys.exit(1)
-        
+
         try:
             processor = BatchProcessor(
                 input_dir=Path(args.batch_input),
-                output_dir=Path(args.batch_output),
+                output_dir=Path(args.batch_output) if args.batch_output else None,
+                skip_existing=args.skip_existing,
+                in_place=args.in_place,
                 phases=args.phases,
                 realign_spine=args.realign_spine,
                 json_reports=args.json_reports,
@@ -164,7 +221,11 @@ def main():
             if args.batch_report:
                 report_file = processor.save_batch_report()
                 print(f"\nBatch report saved to: {report_file}")
-            
+
+            if args.csv:
+                processor.save_csv(args.csv)
+                print(f"CSV saved to: {args.csv}")
+
             sys.exit(1 if batch_report.processed_failed else 0)
         
         except Exception as e:
@@ -198,7 +259,9 @@ def main():
         sys.exit(1 if report.drm else 0)
 
     # Determine output path
-    if args.output:
+    if args.in_place:
+        output_path = str(epub_path)
+    elif args.output:
         output_path = args.output
     else:
         stem = epub_path.stem
@@ -418,7 +481,6 @@ def main():
     
     # Copy current output to final output path if different
     if current_epub != output_path:
-        import shutil
         import os
         
         # Verify the source file exists before attempting copy
@@ -441,9 +503,12 @@ def main():
                     sys.exit(1)
                 print(f"Warning: No phase outputs available; using original input file", file=sys.stderr)
         
-        # Now copy the verified source file
-        shutil.copy(current_epub, output_path)
-        file_tracker.register_phase_output(99, current_epub)  # Mark current as eligible for cleanup
+        # Now copy the verified source file (in-place: keep the original as .orig first)
+        if current_epub != str(epub_path):
+            install_output(current_epub, output_path, backup=args.in_place)
+            file_tracker.register_phase_output(99, current_epub)  # Mark current as eligible for cleanup
+        elif current_epub != output_path:
+            install_output(current_epub, output_path)  # nothing ran: never register the input for cleanup
     
     # Clean up intermediate files (unless --debug-output flag)
     deleted_count = file_tracker.finalize(output_path, tmp_dir=tmp_dir)

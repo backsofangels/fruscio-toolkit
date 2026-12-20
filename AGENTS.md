@@ -208,6 +208,10 @@ python main.py around-the-world.epub --epub2-compat         # EPUB2 output
 python main.py around-the-world.epub --validate             # epubcheck
 python main.py around-the-world.epub --debug-output         # Keep intermediate files
 python main.py around-the-world.epub --json-reports         # Generate JSON debug reports
+python main.py around-the-world.epub --in-place             # Overwrite input, original kept as .epub.orig
+python main.py --audit books/ --csv audit.csv               # Phase 0 on a folder, worst first (+ CSV)
+python main.py --batch-input books/ --batch-output out/ --skip-existing --csv summary.csv
+python main.py --batch-input books/ --in-place --skip-existing   # skips books that already have a .orig
 ```
 
 ## File Management

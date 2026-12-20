@@ -1,5 +1,7 @@
 """EPUB utilities for common operations."""
 
+import os
+import shutil
 from pathlib import Path
 from typing import Optional
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
@@ -47,3 +49,20 @@ class EPUBRepackager:
             return True
         except Exception as e:
             raise EPUBRepackingError(f"Failed to repack EPUB: {str(e)}")
+
+
+def install_output(src: str, dst: str, backup: bool = False) -> None:
+    """
+    Copy src to dst through a temp file, so a crash never leaves a half-written dst.
+
+    backup: first keep the existing dst as dst.orig (in-place mode). An existing
+    .orig is never overwritten, so a re-run cannot destroy the true original.
+    """
+    dst_path = Path(dst)
+    if backup and dst_path.exists():
+        orig = dst_path.with_name(dst_path.name + ".orig")
+        if not orig.exists():
+            shutil.copy2(dst_path, orig)
+    tmp = dst_path.with_name(dst_path.name + ".tmp")
+    shutil.copy(src, tmp)
+    os.replace(tmp, dst_path)
