@@ -135,17 +135,22 @@ def select_parser(filename: str) -> str:
 
 
 def parse_ncx_entries(ncx_bytes: bytes) -> list[tuple[str, str]]:
+    """List of (label, src) tuples, see parse_ncx_entries_with_depth."""
+    return [(label, src) for label, src, _ in parse_ncx_entries_with_depth(ncx_bytes)]
+
+
+def parse_ncx_entries_with_depth(ncx_bytes: bytes) -> list[tuple[str, str, int]]:
     """
     Parse NCX file to extract navPoint entries.
-    
+
     BUG-2 FIX: Use lxml.etree with explicit namespace instead of BeautifulSoup,
     which fails to handle the DAISY default namespace correctly.
-    
+
     Args:
         ncx_bytes: Content of NCX file
-    
+
     Returns:
-        List of (label, src) tuples
+        List of (label, src, depth) tuples in document order; depth 0 = top level
     """
     NCX_NS = {"ncx": "http://www.daisy.org/z3986/2005/ncx/"}
     
@@ -165,7 +170,8 @@ def parse_ncx_entries(ncx_bytes: bytes) -> list[tuple[str, str]]:
             label = label_elem.text or ""
             src = content_elem.get("src", "")
             if src:
-                entries.append((label, src))
+                depth = sum(1 for _ in np.iterancestors("{%s}navPoint" % NCX_NS["ncx"]))
+                entries.append((label, src, depth))
     
     return entries
 

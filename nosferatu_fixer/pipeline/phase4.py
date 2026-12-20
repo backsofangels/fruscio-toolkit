@@ -1,15 +1,18 @@
 """Phase 4 — TOC Rebuild (NCX and nav.xhtml generation)."""
 
+import posixpath
 import re
 from html import escape
 from pathlib import Path
 from typing import Optional
+from urllib.parse import unquote
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 from bs4 import BeautifulSoup
 
 from ..core import EPUBPhaseBase, PipelineReport, NavNode, TocEntry, build_zip_key, safe_read, select_parser
+from ..core.utils import parse_ncx_entries_with_depth
 
 
 class Phase4TOCBuilder(EPUBPhaseBase):
@@ -178,7 +181,7 @@ class Phase4TOCBuilder(EPUBPhaseBase):
                 raise ValueError("No OPF file found")
             
             self.opf_path = opf_files[0]
-            self.opf_base = str(self.opf_path.parent.relative_to(self.temp_dir))
+            self.opf_base = self.opf_path.parent.relative_to(self.temp_dir).as_posix()
             
             with open(self.opf_path, "r", encoding="utf-8", errors="replace") as f:
                 opf_content = f.read()
@@ -247,9 +250,66 @@ class Phase4TOCBuilder(EPUBPhaseBase):
                     )
                     self.toc_entries.append(entry)
                     play_order += 1
+            
+            # Never shrink the TOC: headings can be missing in flat markup, the NCX still has them
+            ncx_entries = self._entries_from_original_ncx()
+            if len(ncx_entries) > len(self.toc_entries):
+                self.report.warnings.append(
+                    f"Kept the original NCX TOC ({len(ncx_entries)} entries): "
+                    f"only {len(self.toc_entries)} headings found"
+                )
+                self.toc_entries = ncx_entries
         
         except Exception as e:
             self.report.warnings.append(f"Failed to extract TOC entries: {str(e)}")
+
+    ID_PATTERN = re.compile(r"""\sid\s*=\s*["']([^"']+)["']""")
+
+    def _entries_from_original_ncx(self) -> list[TocEntry]:
+        """
+        TOC entries from the NCX already in the book, hrefs rebased to the OPF folder.
+        
+        Entries whose file is gone are dropped; a fragment missing from its file is
+        dropped too (link to the file) so the TOC never points to a dead anchor.
+        """
+        candidates = []
+        item = self.opf_soup.find("item", attrs={"media-type": "application/x-dtbncx+xml"}) if self.opf_soup else None
+        if item and item.get("href"):
+            candidates.append(self.temp_dir / self.opf_base / item["href"])
+        candidates.extend(self.temp_dir.glob("**/*.ncx"))
+        ncx_path = next((p for p in candidates if p.is_file()), None)
+        if not ncx_path:
+            return []
+        
+        ncx_dir = ncx_path.parent.relative_to(self.temp_dir).as_posix()
+        ids_by_file: dict[str, set[str]] = {}
+        entries = []
+        for label, src, depth in parse_ncx_entries_with_depth(ncx_path.read_bytes()):
+            file_part, _, anchor = src.partition("#")
+            label = label.strip()
+            if not file_part or not label:
+                continue
+            key = posixpath.normpath(posixpath.join(ncx_dir, file_part))
+            target = self.temp_dir / unquote(key)
+            if not target.is_file():
+                continue
+            if anchor:
+                if key not in ids_by_file:
+                    text = target.read_text(encoding="utf-8", errors="replace")
+                    ids_by_file[key] = set(self.ID_PATTERN.findall(text))
+                if unquote(anchor) not in ids_by_file[key]:
+                    anchor = ""
+            href = posixpath.relpath(key, self.opf_base)
+            entries.append(TocEntry(
+                title=label,
+                href=f"{href}#{anchor}" if anchor else href,
+                file_part=href,
+                anchor=anchor or None,
+                level=depth + 1,
+                source="original_ncx",
+                confidence=0.9
+            ))
+        return entries
 
     def _extract_headings_from_file(self, href: str) -> list[dict]:
         """
@@ -370,8 +430,8 @@ class Phase4TOCBuilder(EPUBPhaseBase):
             
             # Build navigation points
             play_order = 1
-            for entry in self.toc_entries:
-                play_order = self._add_nav_point(nav_map, entry, play_order)
+            for node in self._build_nav_tree(self.toc_entries).children:
+                play_order = self._add_nav_point(nav_map, node, play_order)
             
             # Write NCX file
             ncx_path = self.temp_dir / self.opf_base / "toc.ncx"
@@ -390,18 +450,19 @@ class Phase4TOCBuilder(EPUBPhaseBase):
         except Exception as e:
             self.report.validation_errors.append(f"Failed to generate NCX: {str(e)}")
 
-    def _add_nav_point(self, parent: ET.Element, entry: TocEntry, play_order: int) -> int:
+    def _add_nav_point(self, parent: ET.Element, node: NavNode, play_order: int) -> int:
         """
-        Add a navPoint element to NCX.
+        Add a navPoint element (and its children) to NCX.
         
         Args:
             parent: Parent XML element
-            entry: TOC entry
+            node: Tree node holding the TOC entry
             play_order: Current play order
             
         Returns:
             Updated play order
         """
+        entry = node.entry
         nav_point = ET.SubElement(parent, "navPoint")
         nav_point.set("id", f"navPoint-{play_order}")
         nav_point.set("playOrder", str(play_order))
@@ -418,7 +479,7 @@ class Phase4TOCBuilder(EPUBPhaseBase):
         play_order += 1
         
         # Add children recursively
-        for child in entry.children:
+        for child in node.children:
             play_order = self._add_nav_point(nav_point, child, play_order)
         
         return play_order
