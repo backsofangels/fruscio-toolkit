@@ -10,6 +10,7 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 from ..core import PipelineReport, build_zip_key, safe_read
+from ..core.epub_utils import EPUBRepackager
 
 
 class Phase3SplineRealigner:
@@ -263,16 +264,9 @@ class Phase3SplineRealigner:
             if self.temp_dir is None or not self.temp_dir.exists():
                 return False
             
-            # Create new EPUB from modified temp directory at output_path
-            with ZipFile(self.output_path, "w") as zf:
-                for root, _, files in self.temp_dir.walk():
-                    for file in files:
-                        file_path = Path(root) / file
-                        arcname = file_path.relative_to(self.temp_dir)
-                        zf.write(file_path, arcname)
-            
+            EPUBRepackager.repack_from_temp_dir(self.temp_dir, self.output_path)
             return True
-        
+
         except Exception as e:
             self.report.warnings.append(f"EPUB repacking failed: {str(e)}")
             return False

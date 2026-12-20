@@ -4,30 +4,51 @@ import json
 import re
 import subprocess
 import tempfile
+from datetime import datetime
 from pathlib import Path
 from typing import Optional
 from zipfile import ZipFile
 
 from bs4 import BeautifulSoup
 
-from ..core import PipelineReport, TocEntry, build_zip_key, safe_read, select_parser
+from ..core import PipelineReport, TocEntry, build_zip_key, parse_ncx_entries, safe_read, select_parser
+
+
+def _ncx_to_entries(ncx_bytes: bytes, source: str) -> list[TocEntry]:
+    """Flat TocEntry list from NCX bytes (BeautifulSoup lowercases navMap and has no findall)."""
+    entries = []
+    for label, src in parse_ncx_entries(ncx_bytes):
+        file_part, _, anchor = src.partition("#")
+        entries.append(TocEntry(
+            title=label, href=src, file_part=file_part, anchor=anchor or None,
+            level=1, source=source, confidence=1.0,
+        ))
+    return entries
 
 
 class Phase7Validator:
     """Validation using se lint, epubcheck, and F1 scoring."""
 
-    def __init__(self, epub_path: str, report: PipelineReport, ground_truth_path: Optional[str] = None):
+    def __init__(
+        self,
+        epub_path: str,
+        report: PipelineReport,
+        ground_truth_path: Optional[str] = None,
+        run_epubcheck: bool = False,
+    ):
         """
         Initialize Phase 7 validator.
-        
+
         Args:
             epub_path: Path to the EPUB file to validate
             report: PipelineReport instance
             ground_truth_path: Optional path to ground truth EPUB for F1 scoring
+            run_epubcheck: Run epubcheck (needs Java and epubcheck.jar), off by default
         """
         self.epub_path = epub_path
         self.report = report
         self.ground_truth_path = ground_truth_path
+        self.run_epubcheck = run_epubcheck
         self.rebuilt_toc: list[TocEntry] = []
         self.ground_truth_toc: list[TocEntry] = []
 
@@ -45,8 +66,8 @@ class Phase7Validator:
             # Run se lint
             self._run_se_lint()
             
-            # Run epubcheck if requested
-            self._run_epubcheck()
+            if self.run_epubcheck:
+                self._run_epubcheck()
             
             # Compute F1 score if ground truth available
             if self.ground_truth_path:
@@ -78,8 +99,7 @@ class Phase7Validator:
                 if not self.rebuilt_toc:
                     ncx_candidates = [n for n in zf.namelist() if n.endswith(".ncx")]
                     if ncx_candidates:
-                        ncx_content = zf.read(ncx_candidates[0]).decode("utf-8", errors="replace")
-                        self._extract_toc_from_ncx(ncx_content)
+                        self.rebuilt_toc.extend(_ncx_to_entries(zf.read(ncx_candidates[0]), "validation"))
         
         except Exception as e:
             self.report.warnings.append(f"Failed to extract built TOC: {str(e)}")
@@ -127,48 +147,6 @@ class Phase7Validator:
         
         except Exception as e:
             self.report.warnings.append(f"Failed to extract nav entry: {str(e)}")
-
-    def _extract_toc_from_ncx(self, ncx_content: str) -> None:
-        """Extract TOC entries from NCX file."""
-        try:
-            soup = BeautifulSoup(ncx_content, "lxml-xml")
-            NCX_NS = {"ncx": "http://www.daisy.org/z3986/2005/ncx/"}
-            
-            nav_map = soup.find("navmap", recursive=False)
-            if nav_map:
-                for nav_point in nav_map.findall(".//ncx:navPoint", NCX_NS):
-                    self._extract_ncx_entry(nav_point, NCX_NS)
-        
-        except Exception as e:
-            self.report.warnings.append(f"Failed to parse NCX: {str(e)}")
-
-    def _extract_ncx_entry(self, nav_point, ncx_ns) -> None:
-        """Recursively extract NCX entries."""
-        try:
-            label_elem = nav_point.find("ncx:navLabel", namespaces=ncx_ns)
-            content_elem = nav_point.find("ncx:content", namespaces=ncx_ns)
-            
-            if label_elem and content_elem:
-                text = label_elem.findtext("ncx:text", namespaces=ncx_ns)
-                src = content_elem.get("src", "")
-                
-                if text and src:
-                    file_part = src.split("#")[0]
-                    anchor = src.split("#")[1] if "#" in src else None
-                    
-                    entry = TocEntry(
-                        title=text,
-                        href=src,
-                        file_part=file_part,
-                        anchor=anchor,
-                        level=1,
-                        source="validation",
-                        confidence=1.0
-                    )
-                    self.rebuilt_toc.append(entry)
-        
-        except Exception as e:
-            self.report.warnings.append(f"Failed to extract NCX entry: {str(e)}")
 
     def _run_se_lint(self) -> None:
         """Run se lint on the EPUB."""
@@ -289,8 +267,7 @@ class Phase7Validator:
                 if not self.ground_truth_toc:
                     ncx_candidates = [n for n in zf.namelist() if n.endswith(".ncx")]
                     if ncx_candidates:
-                        ncx_content = zf.read(ncx_candidates[0]).decode("utf-8", errors="replace")
-                        self._extract_toc_from_ncx_for_ground_truth(ncx_content)
+                        self.ground_truth_toc.extend(_ncx_to_entries(zf.read(ncx_candidates[0]), "ground_truth"))
         
         except Exception as e:
             self.report.warnings.append(f"Failed to extract ground truth TOC: {str(e)}")
@@ -336,48 +313,6 @@ class Phase7Validator:
         
         except Exception as e:
             self.report.warnings.append(f"Failed to extract ground truth nav entry: {str(e)}")
-
-    def _extract_toc_from_ncx_for_ground_truth(self, ncx_content: str) -> None:
-        """Extract TOC entries from ground truth NCX file."""
-        try:
-            soup = BeautifulSoup(ncx_content, "lxml-xml")
-            NCX_NS = {"ncx": "http://www.daisy.org/z3986/2005/ncx/"}
-            
-            nav_map = soup.find("navmap", recursive=False)
-            if nav_map:
-                for nav_point in nav_map.findall(".//ncx:navPoint", NCX_NS):
-                    self._extract_ncx_entry_for_ground_truth(nav_point, NCX_NS)
-        
-        except Exception as e:
-            self.report.warnings.append(f"Failed to parse ground truth NCX: {str(e)}")
-
-    def _extract_ncx_entry_for_ground_truth(self, nav_point, ncx_ns) -> None:
-        """Recursively extract ground truth NCX entries."""
-        try:
-            label_elem = nav_point.find("ncx:navLabel", namespaces=ncx_ns)
-            content_elem = nav_point.find("ncx:content", namespaces=ncx_ns)
-            
-            if label_elem and content_elem:
-                text = label_elem.findtext("ncx:text", namespaces=ncx_ns)
-                src = content_elem.get("src", "")
-                
-                if text and src:
-                    file_part = src.split("#")[0]
-                    anchor = src.split("#")[1] if "#" in src else None
-                    
-                    entry = TocEntry(
-                        title=text,
-                        href=src,
-                        file_part=file_part,
-                        anchor=anchor,
-                        level=1,
-                        source="ground_truth",
-                        confidence=1.0
-                    )
-                    self.ground_truth_toc.append(entry)
-        
-        except Exception as e:
-            self.report.warnings.append(f"Failed to extract ground truth NCX entry: {str(e)}")
 
     def _compute_f1(self, rebuilt: list[TocEntry], ground_truth: list[TocEntry]) -> float:
         """
@@ -437,7 +372,7 @@ class Phase7Validator:
                 "epubcheck_errors": [e for e in self.report.validation_errors if e.startswith("epubcheck")],
                 "f1_score": self.report.f1_score,
                 "warnings": self.report.warnings[:5],  # Include top 5 warnings
-                "timestamp": str(Path(__file__).parent)
+                "timestamp": datetime.now().isoformat(timespec="seconds")
             }
             
             with open(output_path, "w", encoding="utf-8") as f:
@@ -453,22 +388,24 @@ def run_phase7(
     input_epub: str,
     report_path: str,
     report: PipelineReport,
-    ground_truth_path: Optional[str] = None
+    ground_truth_path: Optional[str] = None,
+    run_epubcheck: bool = False,
 ) -> bool:
     """
     Run Phase 7: Validation and F1 scoring.
-    
+
     Args:
         input_epub: Path to EPUB file to validate
         report_path: Path where phase7_report.json should be written
         report: PipelineReport instance
         ground_truth_path: Optional path to ground truth EPUB for F1 scoring
-        
+        run_epubcheck: Also run epubcheck (CLI --validate)
+
     Returns:
         True if validation completed successfully
     """
     try:
-        validator = Phase7Validator(input_epub, report, ground_truth_path)
+        validator = Phase7Validator(input_epub, report, ground_truth_path, run_epubcheck)
         report.phases_run.append("7")
         
         # Run validation

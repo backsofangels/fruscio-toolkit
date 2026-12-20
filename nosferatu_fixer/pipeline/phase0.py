@@ -169,11 +169,16 @@ class Phase0Analyzer:
                 encryption_bytes = self.zip_file.read(encryption_path)
                 encryption_soup = BeautifulSoup(encryption_bytes, "lxml-xml")
                 
-                # Check for EncryptedData on content items (not just fonts)
+                # Font obfuscation (IDPF, Adobe) also lives in encryption.xml: not DRM
+                font_algorithms = {
+                    "http://www.idpf.org/2008/embedding",
+                    "http://ns.adobe.com/pdf/enc#RC",
+                }
                 encrypted_data = encryption_soup.find_all("EncryptedData")
                 for data in encrypted_data:
-                    # If ANY content file (not font) is encrypted, flag DRM
-                    # For simplicity, just flag if any EncryptedData exists
+                    method = data.find("EncryptionMethod")
+                    if method and method.get("Algorithm") in font_algorithms:
+                        continue
                     self.report.drm = True
                     self.report.validation_errors.append(
                         "EPUB contains DRM-protected content. Cannot process."

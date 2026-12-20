@@ -1,6 +1,8 @@
 """Batch processing for multiple EPUBs with directory structure preservation."""
 
 import json
+import shutil
+import tempfile
 from pathlib import Path
 from typing import Optional
 from dataclasses import dataclass, field, asdict
@@ -49,6 +51,9 @@ class BatchProcessor:
         realign_spine: bool = False,
         json_reports: bool = False,
         verbose: bool = False,
+        lang: str = "en",
+        keep_toc_format: bool = False,
+        validate: bool = False,
     ):
         """
         Initialize batch processor.
@@ -60,7 +65,13 @@ class BatchProcessor:
             realign_spine: Enable spine realignment phase
             json_reports: Generate JSON reports for each EPUB
             verbose: Verbose output
+            lang: Language for typography rules
+            keep_toc_format: Keep original TOC format instead of regenerating both
+            validate: Also run epubcheck in Phase 7
         """
+        self.lang = lang
+        self.keep_toc_format = keep_toc_format
+        self.validate = validate
         self.input_dir = Path(input_dir)
         self.output_dir = Path(output_dir)
         self.phases = phases
@@ -167,11 +178,8 @@ class BatchProcessor:
             # Import here to avoid circular imports
             from .pipeline import run_phase0, run_phase1, run_phase2, run_phase3
             from .pipeline import run_phase4, run_phase5, run_phase6, run_phase7
-            from .core.file_manager import PipelineFileTracker
             
             report = PipelineReport(input=str(input_epub), output=str(output_epub))
-            file_tracker = PipelineFileTracker(str(input_epub), debug_mode=False)
-            
             phases = [p.strip() for p in self.phases.split(",")]
             
             # Phase 0: Always run for metadata
@@ -185,66 +193,40 @@ class BatchProcessor:
                         error="DRM-protected EPUB"
                     )
             
-            # Set up temp/reports directories for this batch
-            tmp_dir = Path("tmp")
-            tmp_dir.mkdir(exist_ok=True)
+            steps = {
+                "1": lambda i, o: run_phase1(i, o, report),
+                "2": lambda i, o: run_phase2(i, o, report, getattr(report, "_ncx_entries", None)),
+                "3": lambda i, o: run_phase3(i, o, report),
+                "4": lambda i, o: run_phase4(i, o, report, keep_toc_format=self.keep_toc_format),
+                "5": lambda i, o: run_phase5(i, o, report, self.lang),
+                "6": lambda i, o: run_phase6(i, o, report),
+            }
+            failed = []
             
-            current_epub = str(input_epub)
-            
-            # Phase 1: HTML cleanup
-            if "1" in phases:
-                phase_output = str(tmp_dir / f"{input_epub.stem}_p1.epub")
-                if run_phase1(current_epub, phase_output, report):
-                    file_tracker.register_phase_output(1, phase_output)
-                    current_epub = phase_output
-            
-            # Phase 2: Semantic upgrade
-            if "2" in phases:
-                phase_output = str(tmp_dir / f"{input_epub.stem}_p2.epub")
-                ncx_entries = getattr(report, "_ncx_entries", None)
-                if run_phase2(current_epub, phase_output, report, ncx_entries):
-                    file_tracker.register_phase_output(2, phase_output)
-                    current_epub = phase_output
-            
-            # Phase 3: Spine realignment (optional)
-            if "3" in phases and self.realign_spine:
-                phase_output = str(tmp_dir / f"{input_epub.stem}_p3.epub")
-                if run_phase3(current_epub, phase_output, report):
-                    file_tracker.register_phase_output(3, phase_output)
-                    current_epub = phase_output
-            
-            # Phase 4: TOC rebuild
-            if "4" in phases:
-                phase_output = str(tmp_dir / f"{input_epub.stem}_p4.epub")
-                if run_phase4(current_epub, phase_output, report):
-                    file_tracker.register_phase_output(4, phase_output)
-                    current_epub = phase_output
-            
-            # Phase 5: Typography
-            if "5" in phases:
-                phase_output = str(tmp_dir / f"{input_epub.stem}_p5.epub")
-                if run_phase5(current_epub, phase_output, report):
-                    file_tracker.register_phase_output(5, phase_output)
-                    current_epub = phase_output
-            
-            # Phase 6: CSS rewrite
-            if "6" in phases:
-                phase_output = str(tmp_dir / f"{input_epub.stem}_p6.epub")
-                if run_phase6(current_epub, phase_output, report):
-                    file_tracker.register_phase_output(6, phase_output)
-                    current_epub = phase_output
-            
-            # Phase 7: Validation (no output file during processing)
-            if "7" in phases:
-                run_phase7(current_epub, str(output_epub), report)
-            
-            # Copy final EPUB to output location (if not already done by Phase 7)
-            if current_epub != str(output_epub):
-                import shutil
+            # Per-book temp dir: no stem collisions between subfolders, always cleaned
+            with tempfile.TemporaryDirectory(prefix="nosferatu_") as tmp_dir:
+                current_epub = str(input_epub)
+                for n, run in steps.items():
+                    if n not in phases or (n == "3" and not self.realign_spine):
+                        continue
+                    phase_output = str(Path(tmp_dir) / f"{input_epub.stem}_p{n}.epub")
+                    if run(current_epub, phase_output):
+                        current_epub = phase_output
+                    else:
+                        failed.append(n)
+                
+                # Phase 7: validation only, no output file
+                if "7" in phases:
+                    run_phase7(current_epub, None, report, None, self.validate)
+                
+                if failed and current_epub == str(input_epub):
+                    return BatchResult(
+                        input_path=str(input_epub),
+                        output_path=str(output_epub),
+                        success=False,
+                        error=f"All phases failed: {', '.join(failed)}"
+                    )
                 shutil.copy(current_epub, output_epub)
-            
-            # Finalize (cleanup is optional in batch mode as we just copy final output)
-            # file_tracker.finalize(str(output_epub))
             
             return BatchResult(
                 input_path=str(input_epub),
@@ -253,7 +235,7 @@ class BatchProcessor:
                 epub_version=report.epub_version,
                 original_toc_entries=report.original_toc_entries,
                 rebuilt_toc_entries=report.rebuilt_toc_entries,
-                warnings=report.warnings[:3] if report.warnings else []
+                warnings=[f"Phase {n} failed" for n in failed] + report.warnings[:3]
             )
         
         except Exception as e:

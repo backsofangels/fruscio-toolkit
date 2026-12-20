@@ -131,7 +131,10 @@ def main():
     )
     
     args = parser.parse_args()
-    
+
+    if args.epub2_compat:
+        print("Warning: --epub2-compat is not implemented yet and is ignored", file=sys.stderr)
+
     # ========== BATCH MODE ==========
     if args.batch_input:
         if not args.batch_output:
@@ -145,7 +148,10 @@ def main():
                 phases=args.phases,
                 realign_spine=args.realign_spine,
                 json_reports=args.json_reports,
-                verbose=args.verbose
+                verbose=args.verbose,
+                lang=args.lang,
+                keep_toc_format=args.keep_toc_format,
+                validate=args.validate,
             )
             
             # Process all EPUBs
@@ -159,8 +165,7 @@ def main():
                 report_file = processor.save_batch_report()
                 print(f"\nBatch report saved to: {report_file}")
             
-            # Exit with success
-            sys.exit(0)
+            sys.exit(1 if batch_report.processed_failed else 0)
         
         except Exception as e:
             print(f"Error: Batch processing failed: {e}", file=sys.stderr)
@@ -177,6 +182,21 @@ def main():
         print(f"Error: Input EPUB not found: {epub_path}", file=sys.stderr)
         sys.exit(1)
     
+    # Dry run: Phase 0 diagnosis only, nothing is written
+    if args.dry_run:
+        report = run_phase0(str(epub_path), None)
+        print(f"EPUB version: {report.epub_version}")
+        print(f"Language: {report.language or 'unknown'}")
+        print(f"Spine items: {report.spine_items}")
+        print(f"Original TOC entries: {report.original_toc_entries} ({report.original_toc_format})")
+        print(f"Semantic headings: {report.semantic_headings_found}")
+        print(f"Markup quality: {report.markup_quality}")
+        print(f"Dominant pattern: {report.dominant_pattern}")
+        print(f"Recommended phases: {', '.join(report.recommended_phases)}")
+        for err in report.validation_errors:
+            print(f"Error: {err}", file=sys.stderr)
+        sys.exit(1 if report.drm else 0)
+
     # Determine output path
     if args.output:
         output_path = args.output
@@ -377,7 +397,10 @@ def main():
             phase7_report_path = str(reports_dir / f"{epub_path.stem}_phase7_report.json")
         else:
             phase7_report_path = None
-        success = run_phase7(current_epub, phase7_report_path, report, args.ground_truth)
+        success = run_phase7(
+            current_epub, phase7_report_path, report, args.ground_truth,
+            run_epubcheck=args.validate,
+        )
         
         if success:
             if args.verbose:

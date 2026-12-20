@@ -750,6 +750,10 @@ class Phase2Analyzer(EPUBPhaseBase):
                 
                 # If found existing element, convert it
                 if heading_tag:
+                    # Detection slugs were set on a discarded soup: persist them here
+                    if heading.anchor and not heading_tag.get("id"):
+                        heading_tag["id"] = heading.anchor
+
                     # Determine epub:type
                     epub_type = self._determine_epub_type(heading.title)
                     

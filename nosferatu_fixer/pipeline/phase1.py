@@ -92,7 +92,6 @@ class Phase1Cleaner(EPUBPhaseBase):
         - Normalize encoding
         - Convert entities
         - Normalize whitespace
-        - Convert <br><br> to <p> tags
         """
         content = file_path.read_bytes()
         
@@ -113,10 +112,7 @@ class Phase1Cleaner(EPUBPhaseBase):
         # 5. Remove empty tags
         self._remove_empty_tags(soup)
         
-        # 6. Convert br tags to paragraphs
-        self._convert_br_to_paragraphs(soup)
-        
-        # 7. Normalize whitespace
+        # 6. Normalize whitespace
         self._normalize_whitespace(soup)
         
         # 8. Convert entities to Unicode (BeautifulSoup does this automatically)
@@ -160,14 +156,15 @@ class Phase1Cleaner(EPUBPhaseBase):
         end_marker = "*** END OF THE PROJECT GUTENBERG EBOOK"
         
         start_idx = text.find(start_marker)
-        end_idx = text.find(end_marker)
-        
+
         if start_idx != -1:
             # Keep content after start marker
             start_idx = text.find("\n", start_idx)
             if start_idx != -1:
                 text = text[start_idx + 1:]
-        
+
+        # Search after trimming: an index taken before would point into the old text
+        end_idx = text.find(end_marker)
         if end_idx != -1:
             # Keep content before end marker
             text = text[:end_idx]
@@ -215,23 +212,6 @@ class Phase1Cleaner(EPUBPhaseBase):
                                    if k not in ["class", "style"] and v}
                 if not meaningful_attrs:
                     tag.decompose()
-
-    @staticmethod
-    def _convert_br_to_paragraphs(soup: BeautifulSoup) -> None:
-        """
-        Convert <br><br> and similar patterns to proper <p> tags.
-        """
-        # Find patterns of multiple br tags
-        for br in soup.find_all("br"):
-            # Check if followed by another br
-            next_sibling = br.next_sibling
-            while next_sibling and isinstance(next_sibling, str) and next_sibling.strip() == "":
-                next_sibling = next_sibling.next_sibling
-            
-            if next_sibling and getattr(next_sibling, "name", None) == "br":
-                # This is a double break - potential paragraph separator
-                # Mark for processing
-                br["_processing"] = "double_break"
 
     @staticmethod
     def _normalize_whitespace(soup: BeautifulSoup) -> None:

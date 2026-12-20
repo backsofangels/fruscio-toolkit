@@ -21,6 +21,15 @@ class Phase5Typogrifier(EPUBPhaseBase):
         """SE typogrify typically completes quickly."""
         return 120
 
+    def _try_se_tool(self, tool_name: str) -> bool:
+        """Run se typogrify, then the language rules SE does not know (before the base class repacks)."""
+        if not super()._try_se_tool(tool_name):
+            return False
+        if self.language == "it":
+            for xhtml_path in self._find_spine_files():
+                self._typogrify_file(xhtml_path)
+        return True
+
     def _run_custom_implementation(self, output_path: str) -> bool:
         """
         Run custom typography enhancement.
@@ -223,14 +232,6 @@ def run_phase5(input_epub: str, output_epub: str, report: PipelineReport, langua
         success = typogrifier.execute(se_tool_name="typogrify", output_path=output_epub)
         
         if success:
-            # Apply language-specific rules after processing
-            if language == "it" and typogrifier.temp_dir:
-                spine_files = typogrifier._find_spine_files()
-                for xhtml_path in spine_files:
-                    typogrifier._apply_italian_rules_to_file(xhtml_path)
-                # Repack again with language rules applied
-                typogrifier._repack_and_save(output_epub)
-            
             report.phases_run.append("5")
             report.warnings.append(f"Phase 5 complete: Typography enhanced (language: {language})")
         
@@ -239,18 +240,3 @@ def run_phase5(input_epub: str, output_epub: str, report: PipelineReport, langua
     except Exception as e:
         report.validation_errors.append(f"Phase 5 failed: {str(e)}")
         return False
-
-
-# Convenience method for applying Italian rules to a file
-def _apply_italian_rules_to_file(self, file_path: Path) -> None:
-    """Apply Italian typography rules to a file."""
-    content = file_path.read_bytes()
-    text = content.decode("utf-8", errors="replace")
-    parser = select_parser(file_path.name)
-    soup = BeautifulSoup(text, parser)
-    self._apply_italian_rules(soup)
-    output = soup.encode("utf-8", formatter="minimal")
-    file_path.write_bytes(output)
-
-
-Phase5Typogrifier._apply_italian_rules_to_file = _apply_italian_rules_to_file

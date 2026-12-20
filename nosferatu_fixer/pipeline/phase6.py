@@ -10,6 +10,7 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 from ..core import PipelineReport, build_zip_key, safe_read, select_parser
+from ..core.epub_utils import EPUBRepackager
 
 
 class Phase6CSSRewriter:
@@ -385,11 +386,24 @@ pre {
             
             with open(css_file, "w", encoding="utf-8") as f:
                 f.write(css_content)
-            
+
+            self._register_css_in_manifest()
             self.report.warnings.append(f"Created consolidated stylesheet: css/style.css")
         
         except Exception as e:
             self.report.warnings.append(f"CSS consolidation failed: {str(e)}")
+
+    def _register_css_in_manifest(self) -> None:
+        """Declare css/style.css in the OPF manifest (undeclared resources are invalid EPUB)."""
+        text = self.opf_path.read_text(encoding="utf-8", errors="replace")
+        if 'href="css/style.css"' in text:
+            return
+        match = re.search(r"</((?:\w+:)?)manifest>", text)
+        if not match:
+            self.report.warnings.append("No manifest found, css/style.css not registered")
+            return
+        item = f'<{match.group(1)}item id="consolidated-style" href="css/style.css" media-type="text/css"/>\n'
+        self.opf_path.write_text(text[:match.start()] + item + text[match.start():], encoding="utf-8")
 
     def _rewrite_spine_css(self) -> None:
         """
@@ -491,14 +505,7 @@ pre {
             if self.temp_dir is None or not self.temp_dir.exists():
                 return False
             
-            # Create new EPUB from modified temp directory at output_path
-            with ZipFile(self.output_path, "w") as zf:
-                for root, _, files in self.temp_dir.walk():
-                    for file in files:
-                        file_path = Path(root) / file
-                        arcname = file_path.relative_to(self.temp_dir)
-                        zf.write(file_path, arcname)
-            
+            EPUBRepackager.repack_from_temp_dir(self.temp_dir, self.output_path)
             return True
         
         except Exception as e:
@@ -523,7 +530,8 @@ pre {
         
         # Remove unnecessary whitespace
         css = re.sub(r"\s+", " ", css)
-        css = re.sub(r"\s*([{}:;,>+~])\s*", r"\1", css)
+        # not > + ~: calc(1em + 2px) needs its spaces
+        css = re.sub(r"\s*([{}:;,])\s*", r"\1", css)
         
         # Remove trailing semicolon before closing brace
         css = re.sub(r";}", "}", css)

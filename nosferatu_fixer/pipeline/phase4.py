@@ -1,6 +1,7 @@
 """Phase 4 — TOC Rebuild (NCX and nav.xhtml generation)."""
 
 import re
+from html import escape
 from pathlib import Path
 from typing import Optional
 from xml.etree import ElementTree as ET
@@ -29,6 +30,7 @@ class Phase4TOCBuilder(EPUBPhaseBase):
         self.epub_title = ""
         self.toc_entries: list[TocEntry] = []
         self.spine_items: dict[str, dict] = {}
+        self._zf: Optional[ZipFile] = None  # opened once, closed in cleanup()
 
     @property
     def se_tool_timeout(self) -> int:
@@ -261,7 +263,9 @@ class Phase4TOCBuilder(EPUBPhaseBase):
         """
         try:
             zip_key = build_zip_key(self.opf_base, href)
-            content_bytes = safe_read(ZipFile(self.epub_path), zip_key)
+            if self._zf is None:
+                self._zf = ZipFile(self.epub_path)
+            content_bytes = safe_read(self._zf, zip_key)
             
             if not content_bytes:
                 # Try from temp directory
@@ -272,7 +276,7 @@ class Phase4TOCBuilder(EPUBPhaseBase):
                     content_bytes = f.read()
             
             content = content_bytes.decode("utf-8", errors="replace")
-            parser = select_parser(href.split(".")[-1])
+            parser = select_parser(href)
             soup = BeautifulSoup(content, parser)
             
             headings = []
@@ -285,12 +289,9 @@ class Phase4TOCBuilder(EPUBPhaseBase):
                     continue
                 
                 level = int(tag.name[1])
+                # No id: link to the file. An invented id would not exist in the markup.
                 anchor = tag.get("id")
-                
-                # If no anchor, use first part of text
-                if not anchor:
-                    anchor = re.sub(r"[^\w\-]", "", text.lower().replace(" ", "-"))[:50]
-                
+
                 headings.append({
                     "text": text,
                     "anchor": anchor,
@@ -431,6 +432,12 @@ class Phase4TOCBuilder(EPUBPhaseBase):
             # Emit nested HTML from tree
             nav_content = self._emit_nav_html(nav_tree)
             
+            first = self.toc_entries[0].href if self.toc_entries else None
+            bodymatter = (
+                f'            <li><a epub:type="bodymatter" href="{escape(first)}">Begin Reading</a></li>\n'
+                if first else ""
+            )
+
             # Wrap in nav structure
             html_content = """<?xml version="1.0" encoding="utf-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
@@ -446,8 +453,7 @@ class Phase4TOCBuilder(EPUBPhaseBase):
         <h2>Landmarks</h2>
         <ol>
             <li><a epub:type="toc" href="nav.xhtml#toc">Table of Contents</a></li>
-            <li><a epub:type="bodymatter" href="Text/chapter-1.xhtml">Begin Reading</a></li>
-        </ol>
+""" + bodymatter + """        </ol>
     </nav>
 </body>
 </html>
@@ -518,7 +524,7 @@ class Phase4TOCBuilder(EPUBPhaseBase):
         # Process each child
         for child in node.children:
             child_indent = indent + "  "
-            html += child_indent + f'<li><a href="{child.entry.href}">{child.entry.title}</a>'
+            html += child_indent + f'<li><a href="{escape(child.entry.href)}">{escape(child.entry.title)}</a>'
             
             # Recursively emit nested children
             nested = self._emit_nav_html(child, depth + 1)
@@ -624,6 +630,9 @@ class Phase4TOCBuilder(EPUBPhaseBase):
 
     def cleanup(self) -> None:
         """Clean up temporary directory."""
+        if self._zf:
+            self._zf.close()
+            self._zf = None
         super().cleanup()
 
 

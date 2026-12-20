@@ -2,7 +2,7 @@
 
 from pathlib import Path
 from typing import Optional
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 
 class EPUBRepackingError(Exception):
@@ -32,11 +32,11 @@ class EPUBRepackager:
             EPUBRepackingError: If repacking fails
         """
         try:
-            with ZipFile(output_path, "w") as out_zip:
+            with ZipFile(output_path, "w", compression=ZIP_DEFLATED) as out_zip:
                 # Write mimetype first (uncompressed)
                 mimetype_path = temp_dir / "mimetype"
                 if mimetype_path.exists():
-                    out_zip.write(mimetype_path, "mimetype", compress_type=0)
+                    out_zip.write(mimetype_path, "mimetype", compress_type=ZIP_STORED)
                 
                 # Write all other files (compressed)
                 for file_path in temp_dir.rglob("*"):
