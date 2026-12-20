@@ -71,7 +71,7 @@ python main.py --help
 Each phase follows the same pattern:
 
 ```python
-# toc_fixer/pipeline/phaseX.py
+# nosferatu_fixer/pipeline/phaseX.py
 
 import subprocess
 from pathlib import Path
@@ -167,7 +167,7 @@ def run_phaseX(epub_path: str, output_path: str, report: PipelineReport) -> bool
 
 When improving a phase:
 
-1. **Read the current implementation** in `toc_fixer/pipeline/phaseN.py`
+1. **Read the current implementation** in `nosferatu_fixer/pipeline/phaseN.py`
 2. **Identify the issue** — SE tool or custom implementation?
 3. **Write tests first** in `test_phaseN.py`
 4. **Implement the fix**
@@ -177,7 +177,7 @@ When improving a phase:
 
 ### 3. Adding a Utility Function
 
-New utilities in `toc_fixer/core/utils.py`:
+New utilities in `nosferatu_fixer/core/utils.py`:
 
 ```python
 def new_utility_function(param1: str, param2: int) -> bool:
@@ -203,7 +203,7 @@ def new_utility_function(param1: str, param2: int) -> bool:
     pass
 ```
 
-Export in `toc_fixer/core/__init__.py`:
+Export in `nosferatu_fixer/core/__init__.py`:
 
 ```python
 from .utils import (

@@ -19,7 +19,7 @@ Phase 0 is the foundation of the pipeline. It:
 
 ## 📚 Implementation
 
-Located in `nosferatu-fixer/pipeline/phase0.py`
+Located in `nosferatu_fixer/pipeline/phase0.py`
 
 ### Class: Phase0Analyzer
 
@@ -250,7 +250,7 @@ def _generate_recommendations(self):
 ### Entry Point
 
 ```python
-from toc_fixer.pipeline.phase0 import run_phase0
+from nosferatu_fixer.pipeline.phase0 import run_phase0
 
 # In main.py
 report = PipelineReport()

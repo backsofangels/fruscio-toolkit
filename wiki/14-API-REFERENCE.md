@@ -2,14 +2,14 @@
 
 Complete API documentation for TOC Fixer modules.
 
-## 📦 nosferatu-fixer.core
+## 📦 nosferatu_fixer.core
 
 Core utilities and data models.
 
 ### models
 
 ```python
-from nosferatu-fixer.core.models import TocEntry, SpineItem, PipelineReport
+from nosferatu_fixer.core.models import TocEntry, SpineItem, PipelineReport
 
 class TocEntry:
     """Table of contents entry"""
@@ -44,7 +44,7 @@ See [Data Models](13-DATA-MODELS.md) for detailed documentation.
 ### utils
 
 ```python
-from nosferatu-fixer.core.utils import (
+from nosferatu_fixer.core.utils import (
     resolve_ncx_path,
     parse_ncx_entries,
     build_zip_key,
@@ -73,7 +73,7 @@ See [Core Utilities](02-CORE-UTILITIES.md) for detailed documentation.
 ### file_manager
 
 ```python
-from nosferatu-fixer.core.file_manager import FileManager, PipelineFileTracker
+from nosferatu_fixer.core.file_manager import FileManager, PipelineFileTracker
 
 class FileManager:
     """Manage file lifecycle and cleanup"""
@@ -92,14 +92,14 @@ See [File Manager](03-FILE-MANAGER.md) for detailed documentation.
 
 ---
 
-## 📦 nosferatu-fixer.pipeline
+## 📦 nosferatu_fixer.pipeline
 
 Phase implementations.
 
 ```python
-from nosferatu-fixer.pipeline.phase0 import run_phase0
-from nosferatu-fixer.pipeline.phase1 import run_phase1
-from nosferatu-fixer.pipeline.phase2 import run_phase2
+from nosferatu_fixer.pipeline.phase0 import run_phase0
+from nosferatu_fixer.pipeline.phase1 import run_phase1
+from nosferatu_fixer.pipeline.phase2 import run_phase2
 # ... phase3 through phase7
 
 def run_phaseN(epub_path: str, output_path: str, report: PipelineReport) -> bool:
@@ -257,8 +257,8 @@ def compute_epub_hash(epub_path: str) -> str
 ### Complete Pipeline Run
 
 ```python
-from toc_fixer.core import PipelineReport
-from toc_fixer.pipeline import (
+from nosferatu_fixer.core import PipelineReport
+from nosferatu_fixer.pipeline import (
     run_phase0, run_phase1, run_phase2,
     run_phase4, run_phase5, run_phase6, run_phase7
 )

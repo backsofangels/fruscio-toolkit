@@ -9,7 +9,7 @@ Five critical bugs have been identified and fixed across the pipeline. These are
 ### **Category 1: Core EPUB Handling (BUG-1, BUG-2, BUG-3)**
 - Impact: File parsing, data extraction
 - Severity: Critical—affect all EPUBs
-- Status: ✅ Fixed in nosferatu-fixer/core/utils.py
+- Status: ✅ Fixed in nosferatu_fixer/core/utils.py
 
 ### **Category 2: File Corruption (BUG-4, BUG-5)**
 - Impact: Output file integrity
@@ -52,7 +52,7 @@ Correct path: `zip.read("OEBPS/toc.ncx")`
 
 ### Solution
 
-**Function**: `resolve_ncx_path()` in nosferatu-fixer/core/utils.py
+**Function**: `resolve_ncx_path()` in nosferatu_fixer/core/utils.py
 
 3-method fallback with increasing specificity:
 
@@ -173,7 +173,7 @@ BeautifulSoup's HTML parser **strips XML namespaces** by default.
 
 ### Solution
 
-**Function**: `parse_ncx_entries()` in nosferatu-fixer/core/utils.py
+**Function**: `parse_ncx_entries()` in nosferatu_fixer/core/utils.py
 
 Use **lxml with namespace support**:
 
@@ -226,7 +226,7 @@ def parse_ncx_entries(ncx_bytes) -> List[TocEntry]:
 ```bash
 # Test NCX parsing
 python -c "
-from toc_fixer.core.utils import parse_ncx_entries
+from nosferatu_fixer.core.utils import parse_ncx_entries
 
 with ZipFile('around-the-world.epub') as z:
     ncx_bytes = z.read('OEBPS/toc.ncx')

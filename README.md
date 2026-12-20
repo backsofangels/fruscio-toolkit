@@ -404,7 +404,7 @@ Generate reports with `--json-reports` flag.
 ```plain
 nosferatu-fixer/
 ├── main.py                          # CLI entry point
-├── toc_fixer/                       # Main package
+├── nosferatu_fixer/                       # Main package
 │   ├── __init__.py
 │   ├── core/                        # Core utilities
 │   │   ├── __init__.py

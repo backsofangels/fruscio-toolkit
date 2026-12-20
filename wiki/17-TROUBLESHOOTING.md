@@ -82,7 +82,7 @@ Common issues and solutions when working with TOC Fixer.
 
 4. **Test NCX parsing**:
    ```python
-   from toc_fixer.core.utils import parse_ncx_entries
+   from nosferatu_fixer.core.utils import parse_ncx_entries
    
    with open("extracted/OEBPS/toc.ncx", "rb") as f:
        entries = parse_ncx_entries(f.read())
@@ -185,7 +185,7 @@ Common issues and solutions when working with TOC Fixer.
    - Run Phase 2 specifically: `python main.py problem.epub --phases 2 --verbose`
 
 2. **Improve heading detection**:
-   - Check Phase 2 source code: `toc_fixer/pipeline/phase2.py`
+   - Check Phase 2 source code: `nosferatu_fixer/pipeline/phase2.py`
    - May need new heuristic pass for this EPUB type
    - Add CSS class pattern to phase2.py if needed
 

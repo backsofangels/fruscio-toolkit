@@ -24,7 +24,7 @@ Output + Reports
 
 ## 📦 Core Components
 
-### 1. **Core Package** (`nosferatu-fixer/core/`)
+### 1. **Core Package** (`nosferatu_fixer/core/`)
 
 #### **models.py**
 Data structures shared across all phases:
@@ -84,7 +84,7 @@ Optimization utilities:
 - Bottleneck identification
 - Optimization recommendations
 
-### 2. **Pipeline Package** (`nosferatu-fixer/pipeline/`)
+### 2. **Pipeline Package** (`nosferatu_fixer/pipeline/`)
 
 7 independent phase implementations:
 
@@ -233,11 +233,11 @@ Preserves everything:
 
 ```
 main.py
-  ├─ toc_fixer.core
+  ├─ nosferatu_fixer.core
   │   ├─ models (TocEntry, SpineItem, PipelineReport)
   │   ├─ utils (resolve_ncx_path, build_zip_key, etc.)
   │   └─ file_manager (FileManager, PipelineFileTracker)
-  └─ toc_fixer.pipeline
+  └─ nosferatu_fixer.pipeline
       ├─ phase0 (Phase0Analyzer)
       ├─ phase1 (Phase1Cleaner)
       ├─ phase2 (Phase2Analyzer)

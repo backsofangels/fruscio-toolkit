@@ -304,7 +304,7 @@ pytest tests/integration/test_phase_pipeline.py::TestPhase7Validation -v
 ### Test with Coverage
 
 ```bash
-pytest tests/ --cov=toc_fixer --cov-report=html
+pytest tests/ --cov=nosferatu_fixer --cov-report=html
 # Open htmlcov/index.html
 ```
 
@@ -398,8 +398,8 @@ pytest test_file.py -vv -s  # -s shows print statements
 
 ```python
 import pytest
-from toc_fixer.core import TocEntry, PipelineReport
-from toc_fixer.pipeline import run_phase2
+from nosferatu_fixer.core import TocEntry, PipelineReport
+from nosferatu_fixer.pipeline import run_phase2
 
 class TestNewFeature:
     """Description of what feature is being tested"""

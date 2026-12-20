@@ -163,7 +163,7 @@ if report['epubcheck_errors']:
 
 **Debug Steps**:
 ```python
-from toc_fixer.core.utils import resolve_ncx_path, parse_ncx_entries
+from nosferatu_fixer.core.utils import resolve_ncx_path, parse_ncx_entries
 import zipfile
 
 # Step 1: Check NCX path resolution
@@ -204,7 +204,7 @@ from bs4 import BeautifulSoup
 import zipfile
 
 # Step 1: Check parser selection
-from toc_fixer.core.utils import select_parser
+from nosferatu_fixer.core.utils import select_parser
 
 filename = "ch01.html"
 parser = select_parser(filename)
@@ -328,8 +328,8 @@ time python main.py around-the-world.epub
 import cProfile
 import pstats
 from io import StringIO
-from toc_fixer.pipeline.phase2 import run_phase2
-from toc_fixer.core import PipelineReport
+from nosferatu_fixer.pipeline.phase2 import run_phase2
+from nosferatu_fixer.core import PipelineReport
 
 # Create profiler
 profiler = cProfile.Profile()
@@ -365,7 +365,7 @@ python -m memory_profiler main.py around-the-world.epub
 
 ```python
 import pytest
-from toc_fixer.core.utils import build_zip_key
+from nosferatu_fixer.core.utils import build_zip_key
 
 def test_build_zip_key_examples():
     """Test ZIP key construction for various paths"""

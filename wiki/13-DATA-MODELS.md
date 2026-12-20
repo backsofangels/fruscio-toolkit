@@ -4,7 +4,7 @@ Complete documentation of all data structures used throughout TOC Fixer.
 
 ## 📦 Core Models
 
-All models defined in `nosferatu-fixer/core/models.py`
+All models defined in `nosferatu_fixer/core/models.py`
 
 ---
 
@@ -56,7 +56,7 @@ Different detection methods have different confidence levels:
 ### Usage Examples
 
 ```python
-from toc_fixer.core.models import TocEntry
+from nosferatu_fixer.core.models import TocEntry
 
 # Create simple entry
 entry = TocEntry(
@@ -153,7 +153,7 @@ class SpineItem:
 ### Usage Examples
 
 ```python
-from toc_fixer.core.models import SpineItem
+from nosferatu_fixer.core.models import SpineItem
 
 # Create spine item
 item = SpineItem(
@@ -171,7 +171,7 @@ item_with_props = SpineItem(
 )
 
 # Compute file path for ZIP access
-from toc_fixer.core.utils import build_zip_key
+from nosferatu_fixer.core.utils import build_zip_key
 
 opf_base = "OEBPS"  # Directory of OPF
 zip_key = build_zip_key(opf_base, item.href)
@@ -247,7 +247,7 @@ class PipelineReport:
 ### Usage Examples
 
 ```python
-from toc_fixer.core.models import PipelineReport
+from nosferatu_fixer.core.models import PipelineReport
 
 # Create report
 report = PipelineReport()

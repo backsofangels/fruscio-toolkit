@@ -9,7 +9,7 @@ All 7 pipeline phases fully implemented and tested. Full test coverage, performa
 ```
 nosferatu-fixer/
 ├── main.py                              # CLI entry point
-├── nosferatu-fixer/                     # Main package
+├── nosferatu_fixer/                     # Main package
 │   ├── __init__.py
 │   ├── batch_processor.py               # Batch processing for multiple EPUBs
 │   ├── core/                            # Core utilities and models
@@ -121,14 +121,14 @@ else:
 
 ### Data Models
 
-Located in `toc_fixer/core/models.py`:
+Located in `nosferatu_fixer/core/models.py`:
 - `TocEntry` — title, href, file_part, anchor, level, children, source, confidence
 - `SpineItem` — id, href, media_type, properties
 - `PipelineReport` — comprehensive pipeline metadata and metrics
 
 ### Utility Functions
 
-Located in `toc_fixer/core/utils.py`:
+Located in `nosferatu_fixer/core/utils.py`:
 - `resolve_ncx_path()` — NCX path resolution (BUG-1)
 - `parse_ncx_entries()` — NCX parsing with lxml (BUG-2)
 - `build_zip_key()` — Spine file ZIP access (BUG-3)
@@ -137,7 +137,7 @@ Located in `toc_fixer/core/utils.py`:
 
 ### Phase Implementations
 
-Located in `toc_fixer/pipeline/`:
+Located in `nosferatu_fixer/pipeline/`:
 - `phase0.py` — `Phase0Analyzer` class + `run_phase0()` function
 - `phase1.py` — HTML cleanup (to be implemented)
 - `phase2.py` — Semantic upgrade (to be implemented)
@@ -413,7 +413,7 @@ See PLAN.md **Milestone Order** section for phased delivery plan (M0–M7).
 **Problem**: Pipeline produced 5+ intermediate files (_p1.epub through _p6.epub) cluttering the working directory.
 
 **Solution**: Implemented comprehensive file management with automatic cleanup:
-- **FileManager** (toc_fixer/core/file_manager.py)
+- **FileManager** (nosferatu_fixer/core/file_manager.py)
   - Tracks intermediate files created during pipeline
   - Provides configurable cleanup (clean by default, preserve with --debug-output flag)
   - Calculates storage savings from cleanup

@@ -1,6 +1,6 @@
 # Core Utilities Reference
 
-Detailed documentation of utility functions in `nosferatu-fixer/core/utils.py`.
+Detailed documentation of utility functions in `nosferatu_fixer/core/utils.py`.
 
 ## 🔍 EPUB Path Resolution (BUG-1 Fix)
 
@@ -53,7 +53,7 @@ for name in zip_file.namelist():
 
 ### Usage Example
 ```python
-from toc_fixer.core.utils import resolve_ncx_path
+from nosferatu_fixer.core.utils import resolve_ncx_path
 import zipfile
 
 with zipfile.ZipFile("wild.epub") as z:
@@ -117,7 +117,7 @@ def parse_ncx_entries(ncx_bytes):
 
 ### Usage Example
 ```python
-from toc_fixer.core.utils import parse_ncx_entries
+from nosferatu_fixer.core.utils import parse_ncx_entries
 
 with zipfile.ZipFile("wild.epub") as z:
     ncx_bytes = z.read("OEBPS/toc.ncx")
@@ -172,7 +172,7 @@ Result: "c01.html"
 
 ### Usage Example
 ```python
-from toc_fixer.core.utils import build_zip_key
+from nosferatu_fixer.core.utils import build_zip_key
 
 opf_base = "OEBPS"  # Directory of OPF
 item_href = "../text/c01.xhtml"  # Relative path from OPF
@@ -217,7 +217,7 @@ def safe_read(z, zip_key: str) -> bytes | None:
 
 ### Usage Example
 ```python
-from toc_fixer.core.utils import safe_read
+from nosferatu_fixer.core.utils import safe_read
 
 content = safe_read(zip_file, "OEBPS/c01.html")
 # Try "OEBPS/c01.html"
@@ -259,7 +259,7 @@ def select_parser(filename: str) -> str:
 
 ### Usage Example
 ```python
-from toc_fixer.core.utils import select_parser
+from nosferatu_fixer.core.utils import select_parser
 from bs4 import BeautifulSoup
 
 parser = select_parser("OEBPS/c01.html")

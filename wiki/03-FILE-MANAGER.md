@@ -59,7 +59,7 @@ project/
 
 ### FileManager Class
 
-**Location**: `toc_fixer/core/file_manager.py`
+**Location**: `nosferatu_fixer/core/file_manager.py`
 
 **Responsibilities**:
 - Track entry point (input EPUB path)
@@ -69,7 +69,7 @@ project/
 ### Usage in main.py
 
 ```python
-from toc_fixer.core.file_manager import FileManager
+from nosferatu_fixer.core.file_manager import FileManager
 
 file_manager = FileManager(
     entry_point=str(epub_path),
@@ -92,7 +92,7 @@ print(f"Cleaned up: {bytes_freed / 1024 / 1024:.1f} MB")
 Tracks phase outputs for chaining:
 
 ```python
-from toc_fixer.core.file_manager import PipelineFileTracker
+from nosferatu_fixer.core.file_manager import PipelineFileTracker
 
 tracker = PipelineFileTracker()
 
@@ -214,7 +214,7 @@ Each phase assumes:
 
 ```python
 # In each phase0-7.py:
-from toc_fixer.core.file_manager import PipelineFileTracker
+from nosferatu_fixer.core.file_manager import PipelineFileTracker
 
 class PhaseN:
     def run(self, input_epub: str, output_epub: str):

@@ -45,7 +45,7 @@ Welcome to the TOC Fixer technical documentation. This wiki provides detailed te
 ```
 nosferatu-fixer/
 ├── main.py                    # CLI entry point
-├── nosferatu-fixer/                 # Main package
+├── nosferatu_fixer/                 # Main package
 │   ├── __init__.py
 │   ├── batch_processor.py     # Batch processing logic
 │   ├── core/

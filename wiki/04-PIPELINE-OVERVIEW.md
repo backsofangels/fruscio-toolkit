@@ -9,7 +9,7 @@ Every phase follows the same structure for consistency and robustness.
 ### Standard Phase Template
 
 ```python
-# nosferatu-fixer/pipeline/phaseN.py
+# nosferatu_fixer/pipeline/phaseN.py
 
 import subprocess
 from pathlib import Path
@@ -265,8 +265,8 @@ Each phase has corresponding tests:
 # test_phaseN.py
 
 import pytest
-from toc_fixer.pipeline.phaseN import run_phaseN
-from toc_fixer.core import PipelineReport
+from nosferatu_fixer.pipeline.phaseN import run_phaseN
+from nosferatu_fixer.core import PipelineReport
 
 def test_phaseN_basic(test_epub_path, tmp_path):
     """Test basic Phase N operation"""
@@ -339,7 +339,7 @@ except:
 ### Reading a Spine File
 
 ```python
-from toc_fixer.core.utils import build_zip_key, safe_read, select_parser
+from nosferatu_fixer.core.utils import build_zip_key, safe_read, select_parser
 
 # Build ZIP key (relative to OPF directory)
 opf_dir = "OEBPS"
