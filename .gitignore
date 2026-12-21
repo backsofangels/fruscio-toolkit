@@ -8,3 +8,6 @@ __pycache__/
 reports/
 tmp/
 to-clean/
+dist/
+build/
+*.egg-info/

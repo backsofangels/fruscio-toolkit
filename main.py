@@ -43,6 +43,7 @@ def main():
     sys.stderr.reconfigure(errors="replace")
 
     parser = argparse.ArgumentParser(
+        prog="nosferatu-fixer",
         description="Transform wild EPUB (Gutenberg/Calibre) into clean Standard Ebooks EPUB"
     )
     

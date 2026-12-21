@@ -35,6 +35,17 @@ Transform "wild" EPUBs (Gutenberg/Calibre-generated) into clean, Standard Ebooks
 - **Organized** — Intermediate files in tmp/, reports with input EPUB name prefix
 - **Production Ready** — All 5 critical bugs fixed, full error handling, comprehensive testing
 
+## Install and release
+
+```powershell
+pip install "nosferatu-fixer[all] @ git+https://github.com/backsofangels/nosferatu-fixer"   # or: uv tool install ...
+nosferatu-fixer --tui
+```
+
+Extras: `cbz` (Pillow), `tui` (textual), `validate` (epubcheck, needs Java), `all`.
+
+**Release:** raise `__version__` in `nosferatu_fixer/__init__.py`, commit, then `git tag vX.Y.Z && git push origin vX.Y.Z`. The workflow `.github/workflows/release.yml` checks that the tag equals the version, runs the tests, builds the wheel and sdist, and publishes a GitHub Release with generated notes.
+
 ## 🚀 Quick Start
 
 ### Prerequisites
