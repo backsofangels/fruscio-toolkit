@@ -3,8 +3,10 @@
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from .conformance import Book, check_epub
 from .core.utils import write_csv
 from .pipeline.phase0 import run_phase0
+from .reflow import reflow_document
 
 # How much a markup quality needs fixing (see Phase0Analyzer._read_markup_quality)
 QUALITY_POINTS = {"no_markup": 3, "flat_calibre": 2, "partial": 1, "clean": 0, "fixed_layout": 0}
@@ -21,6 +23,7 @@ class AuditRow:
     spine_items: int = 0
     original_toc_entries: int = 0
     semantic_headings: int = 0
+    level: str = "-"  # 0 opens, 1 valid, 2 navigable, 3 reflowable (each includes the ones before); - = cannot be processed
     score: int = 0
     severity: str = "ok"
     errors: str = ""
@@ -34,6 +37,21 @@ def _severity(score: int) -> str:
     if score >= 3:
         return "medium"
     return "low" if score >= 1 else "ok"
+
+
+def _needs_reflow(epub: Path) -> bool:
+    # shortcut: runs the real transform on every document, slow on books with hundreds of files
+    b = Book(str(epub))
+    return any(reflow_document(b.files[n], "x")[0] is not None for n in b.doc_names())
+
+
+def _level(epub: Path, toc_ok: bool) -> str:
+    # epub3.* rules ask for the upgrade to EPUB 3; an EPUB 2 book that follows its own rules is valid
+    if any(p.severity == "error" and not p.rule.startswith("epub3.") for p in check_epub(str(epub))):
+        return "0"
+    if not toc_ok:
+        return "1"
+    return "2" if _needs_reflow(epub) else "3"
 
 
 def audit_file(epub: Path, input_dir: Path) -> AuditRow:
@@ -58,10 +76,14 @@ def audit_file(epub: Path, input_dir: Path) -> AuditRow:
         return row
 
     score = QUALITY_POINTS.get(report.markup_quality, 0)
+    toc_ok = True
     if report.original_toc_entries == 0:
         score += 3
+        toc_ok = False
     elif report.original_toc_entries < report.estimated_chapters / 2:
         score += 2
+        toc_ok = False
+    row.level = _level(epub, toc_ok)
     row.score, row.severity = score, _severity(score)
     return row
 
@@ -80,10 +102,10 @@ def print_audit(rows: list[AuditRow]) -> None:
         print("No EPUB files found")
         return
     width = min(max(len(r.file) for r in rows), 50)
-    print(f"{'FILE':<{width}}  {'SEVERITY':<8}  {'QUALITY':<12}  {'SPINE':>5}  {'TOC':>4}  {'HEAD':>4}")
+    print(f"{'FILE':<{width}}  {'SEVERITY':<8}  {'LVL':>3}  {'QUALITY':<12}  {'SPINE':>5}  {'TOC':>4}  {'HEAD':>4}")
     for r in rows:
         name = r.file if len(r.file) <= width else "..." + r.file[-(width - 3):]
-        print(f"{name:<{width}}  {r.severity:<8}  {r.markup_quality:<12}  "
+        print(f"{name:<{width}}  {r.severity:<8}  {r.level:>3}  {r.markup_quality:<12}  "
               f"{r.spine_items:>5}  {r.original_toc_entries:>4}  {r.semantic_headings:>4}")
         if r.errors:
             print(f"  ! {r.errors}")

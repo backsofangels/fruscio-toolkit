@@ -274,6 +274,22 @@ class TestBatchAndAudit(CliCase):
             rows = list(csv.DictReader(f))
         self.assertEqual(rows[0]["file"], "worst.epub")
 
+    def level(self, name, chapters, **kw) -> str:
+        from nosferatu_fixer.audit import audit_file
+        build_epub(self.work / name, chapters, **kw)
+        return audit_file(self.work / name, self.work).level
+
+    def test_level_runs_from_0_to_3(self):
+        from tests.test_reflow import doc, padded
+        toc = numbered_points(("Uno", "c.xhtml#a"))
+        good = {"c.xhtml": page('<h1 id="a">Uno</h1><p>testo</p>')}
+        self.assertEqual(self.level("good.epub", good, ncx_points=toc), "3")
+        self.assertEqual(self.level("notoc.epub", good), "1")
+        broken = {"c.xhtml": page('<h1 id="a">Uno</h1><p><a href="nope.xhtml">x</a></p>')}
+        self.assertEqual(self.level("broken.epub", broken, ncx_points=toc), "0")
+        lines = {"c.xhtml": doc(*padded(["Fine."]))}
+        self.assertEqual(self.level("lines.epub", lines, ncx_points=numbered_points(("Uno", "c.xhtml"))), "2")
+
     def test_audit_of_a_missing_folder_is_an_error(self):
         self.assertEqual(self.run_cli("--audit", "nowhere").returncode, 1)
 

@@ -97,6 +97,7 @@ python main.py wild.epub --validate
 | `-o, --output` | path | `{input}_clean.epub` | Output EPUB file path |
 | `-g, --ground-truth` | path | none | Standard Ebooks master EPUB for F1 scoring |
 | `--phases` | list | `0,R,L,1,2,3,4,5,6,7` | Comma-separated phases (e.g., `0,2,4`); `R` is the structural repair, `L` rebuilds paragraphs of PDF-converted books |
+| `--audit DIR` | path | - | Phase 0 over a folder, worst first. `LVL` column: 0 has errors, 1 valid, 2 navigable (real TOC), 3 real paragraphs too; `-` cannot be processed |
 | `--debug` | flag | off | Write `reports/<book>_debug.txt`: run summary, problems before/after, epubcheck, TOC, changed documents with samples, step L decisions |
 | `--toc-depth` | int | `3` | Keep only this many TOC levels (0 = all) |
 | `--check` | flag | off | List conformance problems of the EPUB and exit (1 if errors); writes nothing |
