@@ -165,6 +165,12 @@ def main():
     )
 
     parser.add_argument(
+        "--tui",
+        action="store_true",
+        help="Open the terminal UI (needs textual: pip install textual)"
+    )
+
+    parser.add_argument(
         "--cbz",
         default=None,
         metavar="PATH",
@@ -219,6 +225,11 @@ def main():
     if args.in_place and (args.output or args.batch_output):
         print("Error: --in-place cannot be combined with --output or --batch-output", file=sys.stderr)
         sys.exit(1)
+
+    if args.tui:
+        from nosferatu_fixer.tui import run_tui
+        run_tui()
+        sys.exit(0)
 
     # ========== CBZ MODE ==========
     if args.cbz:

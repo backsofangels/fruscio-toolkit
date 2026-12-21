@@ -98,6 +98,7 @@ python main.py wild.epub --validate
 | `-g, --ground-truth` | path | none | Standard Ebooks master EPUB for F1 scoring |
 | `--phases` | list | `0,R,L,1,2,3,4,5,6,7` | Comma-separated phases (e.g., `0,2,4`); `R` is the structural repair, `L` rebuilds paragraphs of PDF-converted books |
 | `--audit DIR` | path | - | Phase 0 over a folder, worst first. `LVL` column: 0 has errors, 1 valid, 2 navigable (real TOC), 3 real paragraphs too; `-` cannot be processed |
+| `--tui` | flag | off | Terminal UI (EPUB, CBZ and audit tabs; F5 run, Esc cancel); needs `pip install textual`. It runs `main.py` as a subprocess, so it behaves exactly like the CLI |
 | `--cbz PATH` | path | - | Optimize a `.cbz` (or a folder of them) for a device; needs `pip install Pillow`. Pages larger than the screen are resized and re-encoded as JPEG quality 85; other files are copied as they are. Output: `--output` (file, default `<name>_<device>.cbz`) or `--batch-output` (folder, default `<folder>_optimized`) |
 | `--webp` | flag | off | With `--cbz`: re-encode resized pages as WebP quality 80 (about a third smaller than JPEG; the reader must support WebP) |
 | `--device` | name | `nexus7` | With `--cbz`: device profile (`nexus7` = 800x1280) |
