@@ -10,6 +10,7 @@ from dataclasses import dataclass, field, asdict
 from .core import PipelineReport
 from .core.epub_utils import install_output
 from .conformance import TextGuard, run_repair
+from .reflow import run_reflow
 from .core.utils import write_csv
 
 
@@ -57,7 +58,7 @@ class BatchProcessor:
         self,
         input_dir: Path,
         output_dir: Optional[Path] = None,
-        phases: str = "0,R,1,2,3,4,5,6,7",
+        phases: str = "0,R,L,1,2,3,4,5,6,7",
         realign_spine: bool = False,
         json_reports: bool = False,
         verbose: bool = False,
@@ -239,6 +240,7 @@ class BatchProcessor:
             
             steps = {
                 "R": lambda i, o: run_repair(i, o, report),
+                "L": lambda i, o: run_reflow(i, o, report),
                 "1": lambda i, o: run_phase1(i, o, report),
                 "2": lambda i, o: run_phase2(i, o, report, getattr(report, "_ncx_entries", None)),
                 "3": lambda i, o: run_phase3(i, o, report),
@@ -257,7 +259,7 @@ class BatchProcessor:
                     if (n if n != "Z" else "R") not in phases or (n == "3" and not self.realign_spine):
                         continue
                     phase_output = str(Path(tmp_dir) / f"{input_epub.stem}_p{n}.epub")
-                    if run(current_epub, phase_output) and guard.accept(n, phase_output, rebase=(n == "1")):
+                    if run(current_epub, phase_output) and guard.accept(n, phase_output, rebase=(n in ("1", "L"))):
                         current_epub = phase_output
                     else:
                         failed.append(n)

@@ -23,6 +23,7 @@ import sys
 from zipfile import is_zipfile
 from pathlib import Path
 
+from nosferatu_fixer.reflow import run_reflow
 from nosferatu_fixer.conformance import TextGuard, check_epub, print_problems, run_repair
 from nosferatu_fixer.audit import audit_dir, print_audit, save_audit_csv
 from nosferatu_fixer.core import PipelineReport
@@ -65,8 +66,8 @@ def main():
     
     parser.add_argument(
         "--phases",
-        default="0,R,1,2,3,4,5,6,7",
-        help="Comma-separated list of phases to run (default: all). R = structural repair"
+        default="0,R,L,1,2,3,4,5,6,7",
+        help="Comma-separated list of phases to run (default: all). R = structural repair, L = rebuild paragraphs of PDF-converted books"
     )
 
     parser.add_argument(
@@ -374,6 +375,17 @@ def main():
             print("Warning: Repair failed, skipping", file=sys.stderr)
             report.validation_errors.append("Repair failed")
     
+    # Rebuild real paragraphs (only touches line-per-paragraph books; the step checks the text itself)
+    if "L" in phases:
+        phase_output = str(tmp_dir / f"{epub_path.stem}_pL.epub")
+        if run_reflow(current_epub, phase_output, report) and guard.accept("L", phase_output, rebase=True):
+            file_tracker.register_phase_output(0, phase_output)
+            current_epub = phase_output
+            if args.verbose:
+                print(f"\nReflow: {[r for r in report.repairs if r.startswith('reflow')] or 'nothing to do'}")
+        else:
+            print("Warning: reflow failed, skipping", file=sys.stderr)
+
     # Run Phase 1 if requested
     if "1" in phases:
         if args.verbose:

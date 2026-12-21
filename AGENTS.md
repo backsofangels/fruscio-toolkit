@@ -92,6 +92,7 @@ Transform "wild" EPUBs (Gutenberg/Calibre-generated) into clean, Standard Ebooks
 |-------|------|----------|------|
 | 0 | Custom | NO | Diagnosis only; outputs `phase0_report.json` |
 | R | Custom (`nosferatu_fixer/conformance.py`) | YES | Lossless structural repair (manifest, spine, metadata, encoding, XHTML well-formedness, broken links). Runs after 0 by default; `--phases` can leave it out |
+| L | Custom (`nosferatu_fixer/reflow.py`) | YES | Rebuilds paragraphs of PDF-converted books (one `<p>` per printed line): joins lines, drops page-number lines, turns `Capitolo N`/`Prologo`/`F I N E` lines into `<h2>`. Only files that look line-per-paragraph; letters and digits are checked per file (minus page numbers) |
 | 1 | `se clean` | YES | HTML cleanup (prefer SE tool, fallback to custom) |
 | 2 | `se semanticate` | YES | Semantic upgrade with 6-pass heading detection (fallback if SE succeeds) |
 | 3 | `se split-file` | YES | Spine realignment (optional, `--realign-spine` flag) |
