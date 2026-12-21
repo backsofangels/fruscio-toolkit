@@ -63,7 +63,7 @@ def _should_join(prev: str, nxt: str, width: int) -> bool:
 
 def reflow_document(data: bytes, doc_id: str) -> tuple[Optional[bytes], dict]:
     """Returns (new bytes or None when nothing to do, counts)."""
-    stats = {"paragraphs": 0, "pages": 0, "headings": 0}
+    stats = {"paragraphs": 0, "pages": 0, "headings": 0, "skipped": "no body"}
     try:
         soup = BeautifulSoup(data, "lxml-xml")
     except Exception:
@@ -74,16 +74,16 @@ def reflow_document(data: bytes, doc_id: str) -> tuple[Optional[bytes], dict]:
     items = _lines(body)
     texts = [t for _, t in items if t and not _is_heading(t)]
     if len(texts) < MIN_LINES:
-        return None, stats
+        return None, {**stats, "skipped": "too few lines"}
     unfinished = [i for i, t in enumerate(texts[:-1]) if not SENTENCE_END.search(t)]
     if len(unfinished) / len(texts) < MIN_UNFINISHED:
-        return None, stats  # already real paragraphs
+        return None, {**stats, "skipped": "already real paragraphs"}
     # Printed lines break mid-sentence, so the next one starts in lowercase; verse does not (0.86 vs under 0.3 measured)
     if sum(1 for i in unfinished if texts[i + 1][:1].islower()) / len(unfinished) < MIN_LOWERCASE_NEXT:
-        return None, stats
+        return None, {**stats, "skipped": "looks like verse (lines do not continue in lowercase)"}
     width = sorted(len(t) for t in texts)[int(len(texts) * 0.9)]
     if width < MIN_WIDTH:
-        return None, stats  # shortcut: PDF lines of a narrow column (under 55 characters) are left alone, as is verse
+        return None, {**stats, "skipped": "lines too short"}  # shortcut: PDF lines of a narrow column (under 55 characters) are left alone, as is verse
     pages = _page_numbers(items)
     before = _alnum(body.get_text())
     removed = Counter()
@@ -141,15 +141,16 @@ def reflow_document(data: bytes, doc_id: str) -> tuple[Optional[bytes], dict]:
 
     after = _alnum(body.get_text())
     if before != after + removed:
-        return None, {"paragraphs": 0, "pages": 0, "headings": 0}
+        return None, {"paragraphs": 0, "pages": 0, "headings": 0, "skipped": "text check failed"}
     return str(soup).encode("utf-8"), stats
 
 
 def reflow_epub(src: str, dst: str) -> dict:
     b = Book(src)
-    total = {"paragraphs": 0, "pages": 0, "headings": 0, "files": 0}
+    total = {"paragraphs": 0, "pages": 0, "headings": 0, "files": 0, "decisions": {}}
     for n, name in enumerate(b.doc_names()):
         out, stats = reflow_document(b.files[name], f"rf{n}")
+        total["decisions"][name] = "reflowed" if out is not None else stats["skipped"]
         if out is None:
             continue
         b.files[name] = out
@@ -168,6 +169,7 @@ def run_reflow(input_epub: str, output_epub: str, report) -> bool:
         report.warnings.append(f"Reflow failed: {e}")
         return False
     report.phases_run.append("L")
+    report.debug["reflow"] = total["decisions"]
     if total["files"]:
         report.repairs.append(
             f"reflow: {total['paragraphs']} paragraphs in {total['files']} files, "

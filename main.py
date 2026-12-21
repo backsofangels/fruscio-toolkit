@@ -23,6 +23,7 @@ import sys
 from zipfile import is_zipfile
 from pathlib import Path
 
+from nosferatu_fixer.debug_report import write_debug_report
 from nosferatu_fixer.reflow import run_reflow
 from nosferatu_fixer.conformance import TextGuard, check_epub, print_problems, run_repair
 from nosferatu_fixer.audit import audit_dir, print_audit, save_audit_csv
@@ -114,6 +115,12 @@ def main():
         help="Run epubcheck validation at end"
     )
     
+    parser.add_argument(
+        "--debug",
+        action="store_true",
+        help="Write reports/<book>_debug.txt: what changed, problems left, epubcheck, TOC (read it instead of opening the EPUB)"
+    )
+
     parser.add_argument(
         "--debug-output",
         action="store_true",
@@ -221,6 +228,7 @@ def main():
                 phases=args.phases,
                 realign_spine=args.realign_spine,
                 json_reports=args.json_reports,
+                debug=args.debug,
                 verbose=args.verbose,
                 lang=args.lang,
                 keep_toc_format=args.keep_toc_format,
@@ -581,6 +589,9 @@ def main():
         elif current_epub != output_path:
             install_output(current_epub, output_path)  # nothing ran: never register the input for cleanup
     
+    if args.debug:
+        print(f"Debug report: {write_debug_report(str(epub_path) + '.orig' if args.in_place else str(epub_path), output_path, report, Path('reports'))}")
+
     # Clean up intermediate files (unless --debug-output flag)
     deleted_count = file_tracker.finalize(output_path, tmp_dir=tmp_dir)
     

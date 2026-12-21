@@ -10,6 +10,7 @@ from dataclasses import dataclass, field, asdict
 from .core import PipelineReport
 from .core.epub_utils import install_output
 from .conformance import TextGuard, run_repair
+from .debug_report import write_debug_report
 from .reflow import run_reflow
 from .core.utils import write_csv
 
@@ -61,6 +62,7 @@ class BatchProcessor:
         phases: str = "0,R,L,1,2,3,4,5,6,7",
         realign_spine: bool = False,
         json_reports: bool = False,
+        debug: bool = False,
         verbose: bool = False,
         lang: str = "en",
         keep_toc_format: bool = False,
@@ -100,6 +102,7 @@ class BatchProcessor:
         self.phases = phases
         self.realign_spine = realign_spine
         self.json_reports = json_reports
+        self.debug = debug
         self.verbose = verbose
         
         # Validate input directory
@@ -277,6 +280,8 @@ class BatchProcessor:
                     )
                 if current_epub != str(output_epub):
                     install_output(current_epub, str(output_epub), backup=self.in_place)
+                if self.debug:
+                    write_debug_report(f"{input_epub}.orig" if self.in_place else str(input_epub), str(output_epub), report, Path("reports"))
             
             return BatchResult(
                 input_path=str(input_epub),

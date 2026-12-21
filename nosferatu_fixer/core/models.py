@@ -69,3 +69,4 @@ class PipelineReport:
     recommended_phases: list[str] = field(default_factory=list)
     original_toc_format: str = "ncx"       # "ncx" | "nav" | "both" | "none"
     repairs: list[str] = field(default_factory=list)  # rules fixed by the repair step
+    debug: dict = field(default_factory=dict)  # notes for the --debug report

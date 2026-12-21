@@ -183,6 +183,28 @@ class TestTocDepth(CliCase):
         self.assertEqual(len(toc_hrefs(str(self.work / "out" / "deep-cleaned.epub"))), 2)
 
 
+class TestDebugReport(CliCase):
+    def test_debug_writes_a_report_and_nothing_else_changes(self):
+        self.book()
+        self.assertEqual(self.run_cli("book.epub", "--debug").returncode, 0)
+        text = (self.work / "reports" / "book_debug.txt").read_text(encoding="utf-8")
+        for section in ("## Run", "## Conformance problems", "## epubcheck", "## TOC of the output", "## Documents that changed"):
+            self.assertIn(section, text)
+        self.assertIn("Capitolo I", text)
+
+    def test_no_report_without_the_flag(self):
+        self.book()
+        self.assertEqual(self.run_cli("book.epub").returncode, 0)
+        self.assertFalse((self.work / "reports").exists())
+
+    def test_debug_in_batch_mode_and_in_place(self):
+        lib = self.work / "lib"
+        lib.mkdir()
+        build_epub(lib / "a.epub", BOOK)
+        self.assertEqual(self.run_cli("--batch-input", lib, "--in-place", "--debug").returncode, 0)
+        self.assertTrue((self.work / "reports" / "a_debug.txt").exists())
+
+
 class TestBatchAndAudit(CliCase):
     def library(self) -> Path:
         lib = self.work / "lib"
