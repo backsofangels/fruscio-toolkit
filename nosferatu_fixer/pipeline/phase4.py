@@ -543,13 +543,7 @@ class Phase4TOCBuilder(EPUBPhaseBase):
             # Emit nested HTML from tree
             nav_content = self._emit_nav_html(nav_tree)
             
-            first = self.toc_entries[0].href if self.toc_entries else None
-            bodymatter = (
-                f'            <li><a epub:type="bodymatter" href="{escape(first)}">Begin Reading</a></li>\n'
-                if first else ""
-            )
-
-            # Wrap in nav structure
+            # Wrap in nav structure. No landmarks nav: the Nosferatu reader lists its links as TOC entries.
             html_content = """<?xml version="1.0" encoding="utf-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
 <head>
@@ -559,12 +553,6 @@ class Phase4TOCBuilder(EPUBPhaseBase):
     <nav epub:type="toc" id="toc" role="doc-toc">
         <h2>Table of Contents</h2>
 """ + nav_content + """    </nav>
-
-    <nav epub:type="landmarks" id="landmarks" hidden="hidden">
-        <h2>Landmarks</h2>
-        <ol>
-""" + bodymatter + """        </ol>
-    </nav>
 </body>
 </html>
 """

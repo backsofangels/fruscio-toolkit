@@ -9,9 +9,12 @@ Nothing else is touched. The letters and digits of the file are checked afterwar
 the same, minus the page numbers. A file that fails the check is left as it was.
 """
 
+import posixpath
 import re
 from collections import Counter
+from html import escape
 from typing import Optional
+from urllib.parse import unquote
 
 from bs4 import BeautifulSoup
 
@@ -145,9 +148,63 @@ def reflow_document(data: bytes, doc_id: str) -> tuple[Optional[bytes], dict]:
     return str(soup).encode("utf-8"), stats
 
 
+def _linked_into(b: Book, target: str) -> bool:
+    """True when any link in the book points at a fragment inside target (those would break if it were split)."""
+    for name in b.doc_names():
+        text = b.files[name].decode("utf-8", "replace")
+        for href in re.findall(r"""href\s*=\s*["']([^"']*)["']""", text):
+            path, _, fragment = href.partition("#")
+            if not fragment:
+                continue
+            dest = name if not path else posixpath.normpath(posixpath.join(posixpath.dirname(name), unquote(path)))
+            if dest == target:
+                return True
+    return False
+
+
+def split_at_headings(b: Book, name: str) -> int:
+    """
+    One file per chapter: the reader names a page after the TOC entry of its FILE, so a file holding
+    Prologo..Capitolo 5 is always shown as "Capitolo 5". Splits at the headings step L made; returns the
+    number of new files. A file that links point into is left whole.
+    """
+    soup = BeautifulSoup(b.files[name], "lxml-xml")
+    kids = list(soup.body.contents)
+    marks = [i for i, c in enumerate(kids) if getattr(c, "name", None) == "h2" and re.fullmatch(r"rf\d+-h\d+", c.get("id", ""))]
+    if not marks or _linked_into(b, name):
+        return 0
+    cuts = ([0] if any(str(c).strip() for c in kids[:marks[0]]) else []) + marks
+    chunks = [kids[a:z] for a, z in zip(cuts, cuts[1:] + [len(kids)])]
+    if len(chunks) < 2:
+        return 0
+    full = str(soup)
+    m = re.search(r"(<body\b[^>]*>)(.*)(</body>)", full, re.S)
+    head, tail = full[:m.end(1)], full[m.start(3):]
+    inner = lambda nodes: "".join(str(n) for n in nodes)
+    item = next(i for i in b.items() if b.abs(i["href"]) == name)
+    ref = next(r for r in b.spine().find_all("itemref") if r.get("idref") == item["id"])
+    stem, ext = posixpath.splitext(name)
+    b.files[name] = (head + inner(chunks[0]) + tail).encode("utf-8")
+    for k, nodes in enumerate(chunks[1:], 1):
+        new = f"{stem}_c{k:02d}{ext}"
+        while new in b.files:
+            new = f"{stem}_c{k:02d}x{ext}"
+        title = nodes[0].get_text(" ", strip=True) if getattr(nodes[0], "name", None) == "h2" else ""
+        page_head = re.sub(r"<title>.*?</title>", lambda _: f"<title>{escape(title)}</title>", head, flags=re.S) if title else head
+        b.files[new] = (page_head + inner(nodes) + tail).encode("utf-8")
+        entry = b.soup.new_tag("item")
+        entry["id"], entry["href"], entry["media-type"] = b.new_id(posixpath.basename(stem) + f"_c{k:02d}"), b.rel(new), item["media-type"]
+        item.insert_after(entry)
+        item = entry
+        spine_ref = b.soup.new_tag("itemref", idref=entry["id"])
+        ref.insert_after(spine_ref)
+        ref = spine_ref
+    return len(chunks) - 1
+
+
 def reflow_epub(src: str, dst: str) -> dict:
     b = Book(src)
-    total = {"paragraphs": 0, "pages": 0, "headings": 0, "files": 0, "decisions": {}}
+    total = {"paragraphs": 0, "pages": 0, "headings": 0, "files": 0, "split": 0, "decisions": {}}
     for n, name in enumerate(b.doc_names()):
         out, stats = reflow_document(b.files[name], f"rf{n}")
         total["decisions"][name] = "reflowed" if out is not None else stats["skipped"]
@@ -157,6 +214,10 @@ def reflow_epub(src: str, dst: str) -> dict:
         total["files"] += 1
         for k in ("paragraphs", "pages", "headings"):
             total[k] += stats[k]
+    for name in [n for n, why in total["decisions"].items() if why == "reflowed"]:
+        total["split"] += split_at_headings(b, name)
+    if total["split"]:
+        b.save_opf()
     b.write(dst)
     return total
 
@@ -173,5 +234,5 @@ def run_reflow(input_epub: str, output_epub: str, report) -> bool:
     if total["files"]:
         report.repairs.append(
             f"reflow: {total['paragraphs']} paragraphs in {total['files']} files, "
-            f"{total['pages']} page numbers removed, {total['headings']} headings")
+            f"{total['pages']} page numbers removed, {total['headings']} headings, {total['split']} chapter files")
     return True

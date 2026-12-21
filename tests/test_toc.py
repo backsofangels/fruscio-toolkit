@@ -90,6 +90,10 @@ class TestNavigationFiles(TocCase):
         self.assertIn('version="3.0"', opf)
         self.assertIn("dcterms:modified", opf)
 
+    def test_nav_has_only_the_toc_no_landmarks(self):
+        with ZipFile(self.build()) as zf:
+            self.assertNotIn("landmarks", zf.read("nav.xhtml").decode())
+
     def test_opf_text_is_not_padded_with_whitespace(self):
         with ZipFile(self.build()) as zf:
             self.assertIn("<dc:title>T</dc:title>", zf.read("content.opf").decode())

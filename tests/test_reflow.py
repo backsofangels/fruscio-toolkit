@@ -1,10 +1,13 @@
 """Step L: paragraphs, page numbers and chapter headings of PDF-converted books. Run: python -m unittest tests.test_reflow"""
 
 import re
+import tempfile
 import unittest
+from pathlib import Path
+from zipfile import ZipFile
 
-from nosferatu_fixer.reflow import reflow_document
-from tests.builders import page
+from nosferatu_fixer.reflow import reflow_document, reflow_epub
+from tests.builders import build_epub, epub_problems, page
 
 WORDS = "la nascita del piccolo conte fu accolta con grandi celebrazioni e le campane suonarono per ore".split()
 
@@ -108,6 +111,43 @@ class TestReflow(unittest.TestCase):
     def test_short_files_are_left_alone(self):
         out, _ = reflow_document(doc(*wrap(2)[:10]), "rf0")
         self.assertIsNone(out)
+
+
+class TestSplit(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.addCleanup(self._tmp.cleanup)
+
+    def book(self, link=""):
+        parts = ["Prologo", ""] + wrap(2) + ["", "Capitolo 1", ""] + wrap(2, 3) + ["", "Capitolo 2"] + wrap(2, 5)
+        body = doc(*padded(parts)).decode()
+        return build_epub(self.tmp / "in.epub", {"c.xhtml": body + link, "d.xhtml": page("<p>fine</p>")})
+
+    def test_each_heading_starts_its_own_file_in_reading_order(self):
+        src = self.book()
+        out = str(self.tmp / "out.epub")
+        self.assertEqual(reflow_epub(src, out)["split"], 3)
+        with ZipFile(out) as zf:
+            names = zf.namelist()
+            opf = zf.read("content.opf").decode()
+            files = {n: zf.read(n).decode() for n in names if n.startswith("c") and n.endswith(".xhtml")}
+        self.assertEqual(sorted(files), ["c.xhtml", "c_c01.xhtml", "c_c02.xhtml", "c_c03.xhtml"])
+        self.assertEqual([re.findall(r"<h2[^>]*>([^<]*)</h2>", t) for _, t in sorted(files.items())], [[], ["Prologo"], ["Capitolo 1"], ["Capitolo 2"]])
+        self.assertEqual(re.findall(r'<itemref idref="([^"]+)"', opf)[-5:], ["c0", "c_c01", "c_c02", "c_c03", "c1"])
+        self.assertEqual(epub_problems(out), [])
+
+    def test_a_file_that_links_point_into_stays_whole(self):
+        src = self.book(link="")
+        with ZipFile(src) as zf:
+            files = {n: zf.read(n) for n in zf.namelist()}
+        files["d.xhtml"] = page('<p><a href="c.xhtml#x">x</a></p>').encode()
+        bad = str(self.tmp / "linked.epub")
+        with ZipFile(bad, "w") as zf:
+            zf.writestr("mimetype", files.pop("mimetype"))
+            for n, d in files.items():
+                zf.writestr(n, d)
+        self.assertEqual(reflow_epub(bad, str(self.tmp / "o2.epub"))["split"], 0)
 
 
 if __name__ == "__main__":
