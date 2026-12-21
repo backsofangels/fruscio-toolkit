@@ -99,6 +99,12 @@ class TestReflow(unittest.TestCase):
         out, _ = reflow_document(doc(*[long_paragraph] * 60), "rf0")
         self.assertIsNone(out)
 
+    def test_verse_is_left_alone(self):
+        capitalised = [f"Era l'ora innominabile numero {k}" if k % 2 else f"In cui le illusioni nel sonno {k}" for k in range(80)]
+        lowercase = ["Questo Sieur, poco amato e schivo,", "ben di rado lasciava il suo dominio.", "I pochi servi, vecchi e taciturni,", "forse sapevan molte cose strane"] * 15
+        for verse in (capitalised, lowercase):
+            self.assertIsNone(reflow_document(doc(*verse), "rf0")[0])
+
     def test_short_files_are_left_alone(self):
         out, _ = reflow_document(doc(*wrap(2)[:10]), "rf0")
         self.assertIsNone(out)

@@ -19,6 +19,8 @@ from .conformance import Book
 
 MIN_LINES = 40            # fewer <p> than this: not worth guessing
 MIN_UNFINISHED = 0.25     # share of lines not ending a sentence, in a PDF dump
+MIN_LOWERCASE_NEXT = 0.6  # of the unfinished lines, share followed by a line starting in lowercase
+MIN_WIDTH = 55            # characters: printed prose lines are long, verse lines are short
 SENTENCE_END = re.compile(r"""[.!?…:;»"”’')\]]\s*$""")
 DIALOGUE_START = re.compile(r"^\s*[-–—«“\"]")
 HEADING = [
@@ -73,9 +75,15 @@ def reflow_document(data: bytes, doc_id: str) -> tuple[Optional[bytes], dict]:
     texts = [t for _, t in items if t and not _is_heading(t)]
     if len(texts) < MIN_LINES:
         return None, stats
-    if sum(1 for t in texts if not SENTENCE_END.search(t)) / len(texts) < MIN_UNFINISHED:
+    unfinished = [i for i, t in enumerate(texts[:-1]) if not SENTENCE_END.search(t)]
+    if len(unfinished) / len(texts) < MIN_UNFINISHED:
         return None, stats  # already real paragraphs
+    # Printed lines break mid-sentence, so the next one starts in lowercase; verse does not (0.86 vs under 0.3 measured)
+    if sum(1 for i in unfinished if texts[i + 1][:1].islower()) / len(unfinished) < MIN_LOWERCASE_NEXT:
+        return None, stats
     width = sorted(len(t) for t in texts)[int(len(texts) * 0.9)]
+    if width < MIN_WIDTH:
+        return None, stats  # shortcut: PDF lines of a narrow column (under 55 characters) are left alone, as is verse
     pages = _page_numbers(items)
     before = _alnum(body.get_text())
     removed = Counter()
