@@ -387,10 +387,10 @@ class Phase4TOCBuilder(EPUBPhaseBase):
                     link.decompose()
             
             # Extract clean text
-            return tag_copy.get_text(separator=" ", strip=True)
+            return " ".join(tag_copy.get_text(separator=" ").split())
         except Exception:
             # Fallback to direct extraction if cloning fails
-            return tag.get_text(separator=" ", strip=True)
+            return " ".join(tag.get_text(separator=" ").split())
 
     def _generate_ncx(self) -> None:
         """Generate NCX file (EPUB2 + EPUB3 compatible)."""

@@ -20,6 +20,7 @@ Usage:
 
 import argparse
 import sys
+from zipfile import is_zipfile
 from pathlib import Path
 
 from nosferatu_fixer.audit import audit_dir, print_audit, save_audit_csv
@@ -241,6 +242,9 @@ def main():
     epub_path = Path(args.epub)
     if not epub_path.exists():
         print(f"Error: Input EPUB not found: {epub_path}", file=sys.stderr)
+        sys.exit(1)
+    if not is_zipfile(epub_path):
+        print(f"Error: Not a valid EPUB (not a zip file): {epub_path}", file=sys.stderr)
         sys.exit(1)
     
     # Dry run: Phase 0 diagnosis only, nothing is written

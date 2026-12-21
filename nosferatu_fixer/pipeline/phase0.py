@@ -156,7 +156,8 @@ class Phase0Analyzer:
             # Fixed layout
             if self.opf_soup.find("meta", {"property": "rendition:layout"}):
                 meta = self.opf_soup.find("meta", {"property": "rendition:layout"})
-                if meta and "pre-paginated" in meta.get("content", ""):
+                # EPUB3 puts the value in the text, older books in content=
+                if meta and "pre-paginated" in (meta.get("content", "") or meta.get_text()):
                     self.report.fixed_layout = True
         except Exception as e:
             self.report.warnings.append(f"Could not read metadata: {str(e)}")

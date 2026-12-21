@@ -248,11 +248,10 @@ class Phase2Analyzer(EPUBPhaseBase):
                     link.decompose()
             
             # Extract text from the modified tag
-            text = tag_copy.get_text(separator=" ", strip=True)
-            return text
+            return " ".join(tag_copy.get_text(separator=" ").split())
         except Exception:
             # Fallback to direct extraction if cloning fails
-            return tag.get_text(separator=" ", strip=True)
+            return " ".join(tag.get_text(separator=" ").split())
 
     def _pass_semantic_tags(self, soup: BeautifulSoup, href: str) -> list[TocEntry]:
         """PASS 1: Find semantic <h1>-<h6> tags."""
