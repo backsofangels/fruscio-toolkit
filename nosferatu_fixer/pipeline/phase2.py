@@ -715,7 +715,7 @@ class Phase2Analyzer(EPUBPhaseBase):
         """
         Inject semantic structure with epub:type attributes.
         
-        For headings from pass 5 (title) or pass 6 (NCX), create h1 at document start.
+        Headings from pass 5 (title) or pass 6 (NCX) add nothing to the file.
         For headings found in body, convert existing elements to semantic tags.
         
         Args:
@@ -782,30 +782,13 @@ class Phase2Analyzer(EPUBPhaseBase):
                             new_heading["id"] = heading_tag["id"]
                         heading_tag.replace_with(new_heading)
                 
-                else:
-                    # Heading from non-body source (document_title, ncx_fallback):
-                    # Create an h1 at start of body
-                    body = soup.find("body")
-                    if body and heading.source in ["document_title", "ncx_fallback"]:
-                        new_heading = soup.new_tag(f"h{heading.level}")
-                        new_heading.string = heading.title
-                        
-                        # Generate anchor if needed
-                        anchor = self._slugify(heading.title, self.existing_ids)
-                        new_heading["id"] = anchor
-                        self.existing_ids.add(anchor)
-                        
-                        # Insert at start of body (after any empty text nodes)
-                        first_elem = None
-                        for child in body.children:
-                            if isinstance(child, Tag):
-                                first_elem = child
-                                break
-                        
-                        if first_elem:
-                            new_heading.insert_before(first_elem)
-                        else:
-                            body.append(new_heading)
+                # Headings from <title> or the NCX have no element in the body: the text
+                # would be invented, so nothing is added to the file.
+            
+            # epub:type needs its prefix declared or the file is not well-formed XML
+            root = soup.find("html")
+            if root is not None and soup.find(attrs={"epub:type": True}) and not root.get("xmlns:epub"):
+                root["xmlns:epub"] = "http://www.idpf.org/2007/ops"
             
             # Write back to file
             with open(file_path, "wb") as f:

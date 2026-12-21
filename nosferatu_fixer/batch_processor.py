@@ -9,6 +9,7 @@ from dataclasses import dataclass, field, asdict
 
 from .core import PipelineReport
 from .core.epub_utils import install_output
+from .conformance import TextGuard, run_repair
 from .core.utils import write_csv
 
 
@@ -56,12 +57,13 @@ class BatchProcessor:
         self,
         input_dir: Path,
         output_dir: Optional[Path] = None,
-        phases: str = "0,1,2,3,4,5,6,7",
+        phases: str = "0,R,1,2,3,4,5,6,7",
         realign_spine: bool = False,
         json_reports: bool = False,
         verbose: bool = False,
         lang: str = "en",
         keep_toc_format: bool = False,
+        toc_depth: int = 3,
         validate: bool = False,
         skip_existing: bool = False,
         in_place: bool = False,
@@ -87,6 +89,7 @@ class BatchProcessor:
             raise ValueError("Give either an output directory or in_place, not both or neither")
         self.lang = lang
         self.keep_toc_format = keep_toc_format
+        self.toc_depth = toc_depth
         self.validate = validate
         self.skip_existing = skip_existing
         self.in_place = in_place
@@ -235,23 +238,26 @@ class BatchProcessor:
                     )
             
             steps = {
+                "R": lambda i, o: run_repair(i, o, report),
                 "1": lambda i, o: run_phase1(i, o, report),
                 "2": lambda i, o: run_phase2(i, o, report, getattr(report, "_ncx_entries", None)),
                 "3": lambda i, o: run_phase3(i, o, report),
-                "4": lambda i, o: run_phase4(i, o, report, keep_toc_format=self.keep_toc_format),
+                "4": lambda i, o: run_phase4(i, o, report, keep_toc_format=self.keep_toc_format, max_depth=self.toc_depth),
                 "5": lambda i, o: run_phase5(i, o, report, self.lang),
                 "6": lambda i, o: run_phase6(i, o, report),
+                "Z": lambda i, o: run_repair(i, o, report),  # last repair pass, after the phases that can drop anchors
             }
             failed = []
             
             # Per-book temp dir: no stem collisions between subfolders, always cleaned
             with tempfile.TemporaryDirectory(prefix="nosferatu_") as tmp_dir:
                 current_epub = str(input_epub)
+                guard = TextGuard(report, current_epub)
                 for n, run in steps.items():
-                    if n not in phases or (n == "3" and not self.realign_spine):
+                    if (n if n != "Z" else "R") not in phases or (n == "3" and not self.realign_spine):
                         continue
                     phase_output = str(Path(tmp_dir) / f"{input_epub.stem}_p{n}.epub")
-                    if run(current_epub, phase_output):
+                    if run(current_epub, phase_output) and guard.accept(n, phase_output, rebase=(n == "1")):
                         current_epub = phase_output
                     else:
                         failed.append(n)

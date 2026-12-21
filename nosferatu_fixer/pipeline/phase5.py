@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 from bs4 import BeautifulSoup
+from bs4.element import PreformattedString
 
 from ..core import EPUBPhaseBase, PipelineReport, select_parser
 
@@ -135,6 +136,9 @@ class Phase5Typogrifier(EPUBPhaseBase):
         """
         # Process all text nodes
         for tag in soup.find_all(string=True):
+            # XML declaration, doctype and comments are strings too: rewriting them breaks the file
+            if isinstance(tag, PreformattedString) or tag.parent.name in ("script", "style"):
+                continue
             if isinstance(tag, str) and tag.strip():
                 new_text = tag
                 

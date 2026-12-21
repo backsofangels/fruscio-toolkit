@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 from zipfile import ZipFile
 
+from nosferatu_fixer.conformance import check_epub, visible_text
 from nosferatu_fixer.core import PipelineReport
 from nosferatu_fixer.pipeline.phase0 import Phase0Analyzer
 from nosferatu_fixer.pipeline.phase1 import run_phase1
@@ -195,6 +196,31 @@ class TestPhases(Base):
         self.assertTrue(run_phase5(once, twice, PipelineReport(input=once), "it"))
         self.assertEqual(self.read(once, "ch1.xhtml"), self.read(twice, "ch1.xhtml"))
         self.assertIn("<h2", self.read(once, "ch1.xhtml"))
+
+    def test_phase5_italian_rules_leave_the_xml_declaration_and_doctype_alone(self):
+        doc = ('<?xml version="1.0" encoding="utf-8"?>\n'
+               '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">\n'
+               '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>T</title></head>'
+               '<body><p>"citato" davvero ?</p></body></html>')
+        ok, _, out = self.run_phase(run_phase5, self.book(chapters={"ch1.xhtml": doc}), "it")
+        self.assertTrue(ok)
+        text = self.read(out, "ch1.xhtml")
+        self.assertIn('<?xml version="1.0" encoding="utf-8"?>', text)
+        self.assertIn('"-//W3C//DTD XHTML 1.1//EN"', text)
+        self.assertIn("«citato»", text)
+        self.assertEqual([p for p in check_epub(out) if p.rule == "xhtml.not-wellformed"], [])
+
+    def test_phase2_does_not_invent_a_heading_from_the_document_title(self):
+        chapters = {"ch1.xhtml": page("<p>solo testo</p>", head="<title>Copertina</title>")}
+        src = self.book(chapters=chapters)
+        ok, _, out = self.run_phase(run_phase2, src)
+        self.assertTrue(ok)
+        self.assertEqual(visible_text(self.read(out, "ch1.xhtml").encode()), "solotesto")
+
+    def test_phase2_output_is_well_formed_when_it_adds_epub_type(self):
+        ok, _, out = self.run_phase(run_phase2, self.book(chapters=FLAT_BOOK))
+        self.assertTrue(ok)
+        self.assertEqual([p for p in check_epub(out) if p.rule == "xhtml.not-wellformed"], [])
 
     def test_phase6_merges_stylesheets_and_registers_the_result(self):
         ok, _, out = self.run_phase(run_phase6, self.book(css=CSS))

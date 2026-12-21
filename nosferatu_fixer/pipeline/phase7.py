@@ -203,31 +203,24 @@ class Phase7Validator:
             self.report.warnings.append(f"Failed to parse se lint output: {str(e)}")
 
     def _run_epubcheck(self) -> None:
-        """Run epubcheck validation (optional, requires Java)."""
+        """Run EpubCheck through the `epubcheck` Python package (needs Java; pip install epubcheck)."""
         try:
-            result = subprocess.run(
-                ["java", "-jar", "epubcheck.jar", self.epub_path],
-                capture_output=True,
-                text=True,
-                timeout=60
-            )
-            
-            # Parse output for errors
-            error_pattern = re.compile(r"ERROR\(.*?\):\s*(.+)")
-            errors = error_pattern.findall(result.stdout + result.stderr)
-            
-            for error in errors:
-                self.report.validation_errors.append(f"epubcheck: {error}")
-            
-            if errors:
-                self.report.warnings.append(f"epubcheck found {len(errors)} errors")
-        
-        except FileNotFoundError:
-            self.report.warnings.append("epubcheck or Java not found, skipping epubcheck validation")
-        except subprocess.TimeoutExpired:
-            self.report.warnings.append("epubcheck timed out")
-        except Exception as e:
-            self.report.warnings.append(f"epubcheck error: {str(e)}")
+            from epubcheck import EpubCheck
+        except ImportError:
+            self.report.warnings.append("epubcheck package not installed (pip install epubcheck), skipping validation")
+            return
+        try:
+            messages = EpubCheck(self.epub_path).messages
+        except Exception as e:  # Java missing, jar failed, unreadable file
+            self.report.warnings.append(f"epubcheck could not run: {e}")
+            return
+        errors = [m for m in messages if m.level in ("ERROR", "FATAL")]
+        for m in errors:
+            self.report.validation_errors.append(f"epubcheck: {m.id} {m.message} ({m.location})")
+        if errors:
+            self.report.warnings.append(f"epubcheck found {len(errors)} errors")
+        else:
+            self.report.warnings.append("epubcheck: no errors")
 
     def _compute_f1_score(self) -> None:
         """Compute F1 score by comparing rebuilt TOC against ground truth."""
@@ -371,6 +364,7 @@ class Phase7Validator:
                 "se_lint_errors": [e for e in self.report.validation_errors if not e.startswith("epubcheck")],
                 "epubcheck_errors": [e for e in self.report.validation_errors if e.startswith("epubcheck")],
                 "f1_score": self.report.f1_score,
+                "repairs": self.report.repairs,
                 "warnings": self.report.warnings[:5],  # Include top 5 warnings
                 "timestamp": datetime.now().isoformat(timespec="seconds")
             }

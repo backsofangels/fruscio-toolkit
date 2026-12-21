@@ -23,6 +23,7 @@ import sys
 from zipfile import is_zipfile
 from pathlib import Path
 
+from nosferatu_fixer.conformance import TextGuard, check_epub, print_problems, run_repair
 from nosferatu_fixer.audit import audit_dir, print_audit, save_audit_csv
 from nosferatu_fixer.core import PipelineReport
 from nosferatu_fixer.core.epub_utils import install_output
@@ -64,8 +65,21 @@ def main():
     
     parser.add_argument(
         "--phases",
-        default="0,1,2,3,4,5,6,7",
-        help="Comma-separated list of phases to run (default: all)"
+        default="0,R,1,2,3,4,5,6,7",
+        help="Comma-separated list of phases to run (default: all). R = structural repair"
+    )
+
+    parser.add_argument(
+        "--toc-depth",
+        type=int,
+        default=3,
+        help="Keep only this many TOC levels (default: 3, 0 = all)"
+    )
+
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="List conformance problems of the EPUB and exit (exit 1 on errors); nothing is written"
     )
     
     parser.add_argument(
@@ -209,6 +223,7 @@ def main():
                 verbose=args.verbose,
                 lang=args.lang,
                 keep_toc_format=args.keep_toc_format,
+                toc_depth=args.toc_depth,
                 validate=args.validate,
             )
             
@@ -247,6 +262,11 @@ def main():
         print(f"Error: Not a valid EPUB (not a zip file): {epub_path}", file=sys.stderr)
         sys.exit(1)
     
+    if args.check:
+        problems = check_epub(str(epub_path))
+        print_problems(problems)
+        sys.exit(1 if any(p.severity == "error" for p in problems) else 0)
+
     # Dry run: Phase 0 diagnosis only, nothing is written
     if args.dry_run:
         report = run_phase0(str(epub_path), None)
@@ -337,6 +357,22 @@ def main():
     # Track current EPUB file (changes after each phase)
     current_epub = str(epub_path)
     phase_output = None
+    guard = TextGuard(report, current_epub)  # a phase that changes the book text is discarded
+
+    # Structural repair (lossless)
+    if "R" in phases:
+        if args.verbose:
+            print("\nRunning R: Structural repair...")
+        phase_output = str(tmp_dir / f"{epub_path.stem}_pR.epub")
+        success = run_repair(current_epub, phase_output, report) and guard.accept("R", phase_output)
+        if success:
+            file_tracker.register_phase_output(0, phase_output)
+            current_epub = phase_output
+            if args.verbose:
+                print(f"  Repairs: {', '.join(report.repairs) or 'none needed'}")
+        else:
+            print("Warning: Repair failed, skipping", file=sys.stderr)
+            report.validation_errors.append("Repair failed")
     
     # Run Phase 1 if requested
     if "1" in phases:
@@ -345,6 +381,8 @@ def main():
         
         phase_output = str(tmp_dir / f"{epub_path.stem}_p1.epub")
         success = run_phase1(current_epub, phase_output, report)
+        if success:
+            guard.accept("1", phase_output, rebase=True)  # removes boilerplate on purpose
         
         if success:
             file_tracker.register_phase_output(1, phase_output)
@@ -364,6 +402,7 @@ def main():
         # Pass NCX entries from Phase 0 if available
         ncx_entries = getattr(report, "_ncx_entries", None)
         success = run_phase2(current_epub, phase_output, report, ncx_entries)
+        success = success and guard.accept("2", phase_output)
         
         if success:
             file_tracker.register_phase_output(2, phase_output)
@@ -383,6 +422,7 @@ def main():
         
         phase_output = str(tmp_dir / f"{epub_path.stem}_p3.epub")
         success = run_phase3(current_epub, phase_output, report)
+        success = success and guard.accept("3", phase_output)
         
         if success:
             file_tracker.register_phase_output(3, phase_output)
@@ -403,8 +443,10 @@ def main():
             current_epub, 
             phase_output, 
             report,
-            keep_toc_format=args.keep_toc_format
+            keep_toc_format=args.keep_toc_format,
+            max_depth=args.toc_depth
         )
+        success = success and guard.accept("4", phase_output)
         
         if success:
             file_tracker.register_phase_output(4, phase_output)
@@ -428,6 +470,7 @@ def main():
         
         phase_output = str(tmp_dir / f"{epub_path.stem}_p5.epub")
         success = run_phase5(current_epub, phase_output, report, args.lang)
+        success = success and guard.accept("5", phase_output)
         
         if success:
             file_tracker.register_phase_output(5, phase_output)
@@ -445,6 +488,7 @@ def main():
         
         phase_output = str(tmp_dir / f"{epub_path.stem}_p6.epub")
         success = run_phase6(current_epub, phase_output, report)
+        success = success and guard.accept("6", phase_output)
         
         if success:
             file_tracker.register_phase_output(6, phase_output)
@@ -454,6 +498,17 @@ def main():
         else:
             print(f"Warning: Phase 6 failed, skipping", file=sys.stderr)
             report.validation_errors.append("Phase 6 failed")
+    
+    # Last repair pass: the phases above can remove anchors that links still point to
+    if "R" in phases:
+        phase_output = str(tmp_dir / f"{epub_path.stem}_pZ.epub")
+        if run_repair(current_epub, phase_output, report) and guard.accept("R", phase_output):
+            file_tracker.register_phase_output(0, phase_output)
+            current_epub = phase_output
+            if args.verbose:
+                print(f"\nFinal repair pass done: {', '.join(report.repairs) or 'nothing to fix'}")
+        else:
+            print("Warning: final repair pass failed, skipping", file=sys.stderr)
     
     # Run Phase 7 if requested (validation + F1 scoring)
     if "7" in phases:

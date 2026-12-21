@@ -8,8 +8,9 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
+from nosferatu_fixer.conformance import check_epub
 from tests.builders import build_epub, epub_problems, numbered_points, page, toc_hrefs
 
 MAIN = str(Path(__file__).resolve().parent.parent / "main.py")
@@ -128,6 +129,58 @@ class TestSingleFile(CliCase):
         clash = self.run_cli(src.name, "--in-place", "--output", "x.epub")
         self.assertEqual(clash.returncode, 1)
         self.assertEqual(sha(self.work / "book.epub.orig"), original, "backup was overwritten")
+
+
+class TestRepairAndCheck(CliCase):
+    def broken(self) -> Path:
+        src = self.book()
+        with ZipFile(src) as zf:
+            data = {n: zf.read(n) for n in zf.namelist()}
+        data["content.opf"] = data["content.opf"].replace(b'idref="c1"', b'idref="ghost"')
+        with ZipFile(src, "w") as zf:
+            zf.writestr("mimetype", data.pop("mimetype"), compress_type=ZIP_STORED)
+            for name, blob in data.items():
+                zf.writestr(name, blob, compress_type=ZIP_DEFLATED)
+        return src
+
+    def test_check_lists_problems_exits_1_and_writes_nothing(self):
+        src = self.broken()
+        r = self.run_cli(src.name, "--check")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("spine.bad-idref", r.stdout)
+        self.assertEqual(self.names(), {"book.epub"})
+
+    def test_check_on_a_clean_book_exits_0(self):
+        r = self.run_cli(self.book().name, "--check")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("No problems", r.stdout)
+
+    def test_default_run_repairs_and_reports_it(self):
+        src = self.broken()
+        r = self.run_cli(src.name, "--json-reports")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual([p for p in check_epub(str(self.work / "book_clean.epub")) if p.severity == "error"], [])
+        data = json.loads((self.work / "reports" / "book_phase7_report.json").read_text(encoding="utf-8"))
+        self.assertEqual(data["repairs"], ["spine.bad-idref"])
+
+    def test_phase_selection_can_leave_the_repair_out(self):
+        src = self.broken()
+        self.run_cli(src.name, "--phases", "0,4")
+        problems = check_epub(str(self.work / "book_clean.epub"))
+        self.assertIn("spine.bad-idref", {p.rule for p in problems})
+
+
+class TestTocDepth(CliCase):
+    def test_toc_depth_limits_the_levels_in_single_and_batch_mode(self):
+        deep = {"c.xhtml": page('<h1 id="a">Uno</h1><h2 id="b">Due</h2><h3 id="c">Tre</h3>')}
+        build_epub(self.work / "deep.epub", deep)
+        self.assertEqual(self.run_cli("deep.epub", "--toc-depth", "1").returncode, 0)
+        self.assertEqual(len(toc_hrefs(str(self.work / "deep_clean.epub"))), 1)
+        lib = self.work / "lib"
+        lib.mkdir()
+        build_epub(lib / "deep.epub", deep)
+        self.assertEqual(self.run_cli("--batch-input", lib, "--batch-output", "out", "--toc-depth", "2").returncode, 0)
+        self.assertEqual(len(toc_hrefs(str(self.work / "out" / "deep-cleaned.epub"))), 2)
 
 
 class TestBatchAndAudit(CliCase):

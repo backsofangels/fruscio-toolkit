@@ -68,3 +68,4 @@ class PipelineReport:
     epub_type_tags_found: int = 0
     recommended_phases: list[str] = field(default_factory=list)
     original_toc_format: str = "ncx"       # "ncx" | "nav" | "both" | "none"
+    repairs: list[str] = field(default_factory=list)  # rules fixed by the repair step

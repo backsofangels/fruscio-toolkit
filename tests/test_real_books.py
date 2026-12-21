@@ -1,6 +1,7 @@
 """Regression checks on real books from to-clean/ (git-ignored, so skipped when absent).
 Run: python -m unittest tests.test_real_books"""
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -38,6 +39,38 @@ class TestGiroDelMondo(unittest.TestCase):
 
     def test_toc_does_not_shrink_from_39_entries(self):
         self.assertGreaterEqual(len(toc_hrefs(self.out)), 39)
+
+
+try:
+    from epubcheck import EpubCheck
+    HAS_EPUBCHECK = True
+except Exception:  # the package or Java is missing
+    HAS_EPUBCHECK = False
+
+
+@unittest.skipUnless(HAS_EPUBCHECK, "epubcheck is not installed")
+class TestEpubcheckOnRealBooks(unittest.TestCase):
+    """The yardstick: what the W3C checker says about the output. Lovecraft is slow: NOSFERATU_SLOW=1."""
+
+    def check(self, name: str) -> None:
+        if not (BOOKS / f"{name}.epub").exists():
+            self.skipTest(f"to-clean/{name}.epub not available")
+        with tempfile.TemporaryDirectory() as tmp:
+            out = str(Path(tmp) / "out.epub")
+            run = subprocess.run([sys.executable, str(ROOT / "main.py"), str(BOOKS / f"{name}.epub"), "--output", out, "--lang", "it"],
+                                 cwd=tmp, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
+            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+            self.assertEqual([(m.id, m.message[:120]) for m in EpubCheck(out).messages], [])
+
+    def test_girodelmondo_is_valid_epub3(self):
+        self.check("girodelmondo")
+
+    def test_ilducaedio_is_valid_epub3(self):
+        self.check("ilducaedio")
+
+    @unittest.skipUnless(os.environ.get("NOSFERATU_SLOW"), "set NOSFERATU_SLOW=1")
+    def test_lovecraft_is_valid_epub3(self):
+        self.check("lovecraft")
 
 
 if __name__ == "__main__":

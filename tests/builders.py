@@ -24,7 +24,7 @@ def build_epub(
     chapters: dict,
     *,
     opf_dir: str = "",
-    version: str = "2.0",
+    version: str = "3.0",
     language: str = "en",
     metadata: str = "",
     spine_attrs: str = "",
@@ -37,6 +37,8 @@ def build_epub(
     Write a valid minimal EPUB. chapters/css map names (relative to the OPF folder) to text.
     ncx_points: navPoint XML for toc.ncx. nav_items: <li> XML for a nav.xhtml (EPUB3).
     """
+    if version.startswith("3") and "dcterms:modified" not in metadata:
+        metadata += '<meta property="dcterms:modified">2020-01-01T00:00:00Z</meta>'
     items, spine = [], []
     files = {}
     for i, (name, text) in enumerate(chapters.items()):

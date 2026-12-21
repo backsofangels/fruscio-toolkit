@@ -65,7 +65,7 @@ Transform "wild" EPUBs (Gutenberg/Calibre-generated) into clean, Standard Ebooks
 - `chardet` (encoding detection)
 - `zipfile`, `unicodedata`, `re` (stdlib)
 - `subprocess` (SE tool integration: `se clean`, `se semanticate`, `se build-toc`, `se typogrify`, `se split-file`, `se lint`)
-- `epubcheck` (optional, CLI tool, requires Java 8+)
+- `epubcheck` (optional, `pip install epubcheck`, requires Java; used by `--validate` and by tests)
 
 ## Critical Bug Fixes
 
@@ -91,6 +91,7 @@ Transform "wild" EPUBs (Gutenberg/Calibre-generated) into clean, Standard Ebooks
 | Phase | Tool | Modifies | Note |
 |-------|------|----------|------|
 | 0 | Custom | NO | Diagnosis only; outputs `phase0_report.json` |
+| R | Custom (`nosferatu_fixer/conformance.py`) | YES | Lossless structural repair (manifest, spine, metadata, encoding, XHTML well-formedness, broken links). Runs after 0 by default; `--phases` can leave it out |
 | 1 | `se clean` | YES | HTML cleanup (prefer SE tool, fallback to custom) |
 | 2 | `se semanticate` | YES | Semantic upgrade with 6-pass heading detection (fallback if SE succeeds) |
 | 3 | `se split-file` | YES | Spine realignment (optional, `--realign-spine` flag) |
@@ -98,6 +99,14 @@ Transform "wild" EPUBs (Gutenberg/Calibre-generated) into clean, Standard Ebooks
 | 5 | `se typogrify` | YES | Typography; custom Italian-specific rules after |
 | 6 | Custom | YES | CSS rewrite (no SE equivalent) |
 | 7 | `se lint` | NO | Validation; outputs `phase7_report.json` with F1 score |
+
+### Target format
+
+The output is EPUB 3. Step R upgrades the package (version 3.0, `dcterms:modified`, `opf:` attributes turned into refining meta, one `dc:date`), uses the HTML5 doctype, and runs a second time after Phase 6 because phases can drop anchors that links still use. On the three reference books the result has no epubcheck messages (`tests/test_real_books.py`).
+
+### Text guard
+
+Every phase output is compared with the previous one by `TextGuard` (letters and digits of the spine documents). A phase that changes the book text is discarded and a warning is added to the report. Phase 1 is the exception (it removes boilerplate on purpose). Repairs in step R are also undone per file when the visible text changes.
 
 ### SE Tool Integration Rule
 
@@ -201,6 +210,8 @@ python main.py around-the-world.epub
 python main.py around-the-world.epub --ground-truth <path>  # F1 scoring
 python main.py around-the-world.epub --phases 0,1,2,4       # Specific phases
 python main.py around-the-world.epub --dry-run              # No writes
+python main.py around-the-world.epub --check                # List conformance problems, exit 1 on errors, no writes
+python main.py around-the-world.epub --toc-depth 0          # All TOC levels (default keeps 3)
 python main.py around-the-world.epub --output <path>
 python main.py around-the-world.epub --realign-spine        # Phase 3 opt-in
 python main.py around-the-world.epub --lang it              # Language

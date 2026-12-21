@@ -96,7 +96,9 @@ python main.py wild.epub --validate
 | **positional** | path | **required** | Input EPUB file path |
 | `-o, --output` | path | `{input}_clean.epub` | Output EPUB file path |
 | `-g, --ground-truth` | path | none | Standard Ebooks master EPUB for F1 scoring |
-| `--phases` | list | `0,1,2,4,5,6,7` | Comma-separated phase numbers (e.g., `0,2,4`) |
+| `--phases` | list | `0,R,1,2,3,4,5,6,7` | Comma-separated phases (e.g., `0,2,4`); `R` is the structural repair |
+| `--toc-depth` | int | `3` | Keep only this many TOC levels (0 = all) |
+| `--check` | flag | off | List conformance problems of the EPUB and exit (1 if errors); writes nothing |
 | `--realign-spine` | flag | off | Split files at chapter boundaries (Phase 3, optional) |
 | `--lang` | str | `en` | Language for typography rules (`en`, `it`, `fr`) |
 | `--keep-toc-format` | flag | off | Preserve original TOC format (skip Phase 4 rebuild) |

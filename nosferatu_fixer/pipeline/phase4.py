@@ -12,13 +12,14 @@ from zipfile import ZipFile
 from bs4 import BeautifulSoup
 
 from ..core import EPUBPhaseBase, PipelineReport, NavNode, TocEntry, build_zip_key, safe_read, select_parser
+from ..conformance import serialize_opf, upgrade_package
 from ..core.utils import parse_ncx_entries_with_depth
 
 
 class Phase4TOCBuilder(EPUBPhaseBase):
     """TOC rebuild using SE tool or custom NCX/nav.xhtml generation."""
 
-    def __init__(self, epub_path: str, report: PipelineReport, keep_toc_format: bool = False):
+    def __init__(self, epub_path: str, report: PipelineReport, keep_toc_format: bool = False, max_depth: int = 0):
         """
         Initialize Phase 4 TOC builder.
         
@@ -26,9 +27,13 @@ class Phase4TOCBuilder(EPUBPhaseBase):
             epub_path: Path to the EPUB file
             report: PipelineReport instance
             keep_toc_format: If True, preserve original TOC format (NCX OR nav, not both)
+            max_depth: Keep only this many TOC levels (0 = all)
         """
         super().__init__(epub_path, report)
         self.keep_toc_format = keep_toc_format
+        self.max_depth = max_depth
+        self._soups: dict[Path, "BeautifulSoup"] = {}
+        self.generated_nav = False
         self.epub_uid = ""
         self.epub_title = ""
         self.toc_entries: list[TocEntry] = []
@@ -191,12 +196,12 @@ class Phase4TOCBuilder(EPUBPhaseBase):
             # Extract UID
             package = self.opf_soup.find("package")
             if package:
-                self.epub_uid = package.get("unique-identifier", "")
-                if not self.epub_uid:
-                    # Try to find the unique-identifier
-                    uid_elem = self.opf_soup.find("dc:identifier", id=True)
-                    if uid_elem:
-                        self.epub_uid = uid_elem.get_text(strip=True)
+                # The NCX must carry the identifier text, not the id of its element
+                uid_elem = self.opf_soup.find(id=package.get("unique-identifier", "")) if package.get("unique-identifier") else None
+                if uid_elem is None:
+                    uid_elem = next((t for t in self.opf_soup.find_all("identifier") if t.get_text(strip=True)), None)
+                if uid_elem is not None:
+                    self.epub_uid = uid_elem.get_text(strip=True)
             
             # Extract title
             title_elem = self.opf_soup.find("dc:title")
@@ -259,9 +264,54 @@ class Phase4TOCBuilder(EPUBPhaseBase):
                     f"only {len(self.toc_entries)} headings found"
                 )
                 self.toc_entries = ncx_entries
+            
+            self._tidy_entries()
         
         except Exception as e:
             self.report.warnings.append(f"Failed to extract TOC entries: {str(e)}")
+
+    NUMERIC_TITLE = re.compile(r"\d{1,3}\.?")
+    GLUED_NUMBER = re.compile(r"\D\d{1,3}$")
+
+    def _tidy_entries(self) -> None:
+        """Make titles readable out of context and apply the depth limit (titles only, no text is touched)."""
+        # A bare "1." means nothing in a flat list: say what it belongs to
+        parents: list[TocEntry] = []
+        renamed = 0
+        for entry in self.toc_entries:
+            while parents and parents[-1].level >= entry.level:
+                parents.pop()
+            if parents and self.NUMERIC_TITLE.fullmatch(entry.title.strip()):
+                entry.title = f"{parents[-1].title} \u203a {entry.title.strip()}"
+                renamed += 1
+            parents.append(entry)
+        if renamed:
+            self.report.warnings.append(f"TOC: {renamed} numbered entries renamed with their parent title")
+        
+        if self.max_depth > 0 and self.toc_entries:
+            top = min(e.level for e in self.toc_entries) - 1
+            kept = [e for e in self.toc_entries if e.level - top <= self.max_depth]
+            if len(kept) < len(self.toc_entries):
+                self.report.warnings.append(
+                    f"TOC: {len(self.toc_entries) - len(kept)} entries deeper than {self.max_depth} levels left out"
+                )
+            self.toc_entries = kept
+
+    def _without_footnote_number(self, target: Path, anchor: str, label: str) -> str:
+        """
+        "La tomba10" -> "La tomba" when the heading itself is "La tomba" plus a footnote link.
+        Only done when the heading text confirms it, so a title that really ends in a number is kept.
+        """
+        if not anchor or not self.GLUED_NUMBER.search(label):
+            return label
+        if target not in self._soups:
+            self._soups[target] = BeautifulSoup(target.read_bytes(), select_parser(target.name))
+        element = self._soups[target].find(id=anchor)
+        if element is None:
+            return label
+        clean = self._extract_clean_heading_text(element)
+        rest = label[len(clean):] if clean and label.startswith(clean) else ""
+        return clean if rest.isdigit() else label
 
     ID_PATTERN = re.compile(r"""\sid\s*=\s*["']([^"']+)["']""")
 
@@ -301,7 +351,7 @@ class Phase4TOCBuilder(EPUBPhaseBase):
                     anchor = ""
             href = posixpath.relpath(key, self.opf_base)
             entries.append(TocEntry(
-                title=label,
+                title=self._without_footnote_number(target, anchor, label),
                 href=f"{href}#{anchor}" if anchor else href,
                 file_part=href,
                 anchor=anchor or None,
@@ -510,10 +560,9 @@ class Phase4TOCBuilder(EPUBPhaseBase):
         <h2>Table of Contents</h2>
 """ + nav_content + """    </nav>
 
-    <nav epub:type="landmarks" id="landmarks" role="doc-landmarks" hidden="hidden">
+    <nav epub:type="landmarks" id="landmarks" hidden="hidden">
         <h2>Landmarks</h2>
         <ol>
-            <li><a epub:type="toc" href="nav.xhtml#toc">Table of Contents</a></li>
 """ + bodymatter + """        </ol>
     </nav>
 </body>
@@ -528,6 +577,7 @@ class Phase4TOCBuilder(EPUBPhaseBase):
             with open(nav_path, "w", encoding="utf-8") as f:
                 f.write(html_content)
             
+            self.generated_nav = True
             self.report.warnings.append(f"Generated hierarchical nav.xhtml at {nav_path.relative_to(self.temp_dir)}")
         
         except Exception as e:
@@ -669,7 +719,10 @@ class Phase4TOCBuilder(EPUBPhaseBase):
                 return
             
             # Serialize soup back to string
-            opf_content = str(self.opf_soup.prettify())
+            # str(), not prettify(): prettify adds whitespace inside title, date and identifier text
+            if self.generated_nav:
+                upgrade_package(self.opf_soup)  # nav.xhtml with a "nav" property is EPUB 3
+            opf_content = serialize_opf(self.opf_soup)
             
             # Write to file
             with open(self.opf_path, "w", encoding="utf-8") as f:
@@ -701,7 +754,8 @@ def run_phase4(
     input_epub: str,
     output_epub: str,
     report: PipelineReport,
-    keep_toc_format: bool = False
+    keep_toc_format: bool = False,
+    max_depth: int = 0
 ) -> bool:
     """
     Run Phase 4: TOC Rebuild (NCX and nav.xhtml generation).
@@ -711,12 +765,13 @@ def run_phase4(
         output_epub: Path to output EPUB
         report: PipelineReport instance
         keep_toc_format: If True, preserve original TOC format
+        max_depth: Keep only this many TOC levels (0 = all)
         
     Returns:
         True if successful, False otherwise
     """
     try:
-        builder = Phase4TOCBuilder(input_epub, report, keep_toc_format=keep_toc_format)
+        builder = Phase4TOCBuilder(input_epub, report, keep_toc_format=keep_toc_format, max_depth=max_depth)
         report.phases_run.append("4")
         
         # Execute with SE tool fallback
