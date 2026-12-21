@@ -36,7 +36,9 @@ def build_args(tab: str, v: dict) -> list[str]:
         if not depth.isdigit():
             raise ValueError("TOC depth must be a number (0 = all levels)")
         args += ["--toc-depth", depth]
-    for flag, name in (("debug", "--debug"), ("validate", "--validate")):
+    if v.get("online_replace"):
+        args.append("--online-replace")  # implies --online
+    for flag, name in (("online", "--online"), ("debug", "--debug"), ("validate", "--validate")):
         if v.get(flag):
             args.append(name)
     return args
@@ -70,6 +72,8 @@ def make_app():
                     yield Select([("language: not set", ""), ("it", "it"), ("en", "en")], value="", allow_blank=False, id="epub-lang")
                     yield Label(" TOC depth (0 = all levels)")
                     yield Input("3", type="integer", id="epub-depth")
+                    yield Checkbox("Online cover and metadata (Open Library): may contain errors", id="epub-online")
+                    yield Checkbox("  also replace the author when it differs (riskier)", id="epub-online_replace")
                     yield Checkbox("Debug report (reports/<book>_debug.txt)", id="epub-debug")
                     yield Checkbox("Validate with epubcheck (needs Java)", id="epub-validate")
                 with TabPane("CBZ", id="cbz"):
@@ -91,7 +95,8 @@ def make_app():
             if tab != "audit":
                 v["out"] = get("out").value
             if tab == "epub":
-                v.update(lang=get("lang").value, depth=get("depth").value, debug=get("debug").value, validate=get("validate").value)
+                v.update(lang=get("lang").value, depth=get("depth").value, debug=get("debug").value, validate=get("validate").value, online=get("online").value,
+                         online_replace=get("online_replace").value)
             if tab == "cbz":
                 v.update(device=get("device").value, webp=get("webp").value)
             return v

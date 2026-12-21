@@ -24,6 +24,7 @@ from zipfile import is_zipfile
 from pathlib import Path
 
 from nosferatu_fixer.debug_report import write_debug_report
+from nosferatu_fixer.online import run_online
 from nosferatu_fixer.reflow import run_reflow
 from nosferatu_fixer.conformance import TextGuard, check_epub, print_problems, run_repair
 from nosferatu_fixer.audit import audit_dir, print_audit, save_audit_csv
@@ -166,6 +167,20 @@ def main():
     )
 
     parser.add_argument(
+        "--online",
+        action="store_true",
+        help="Fill missing cover, language, publisher and creator from Open Library (sends title and author to "
+             "openlibrary.org; matches can be wrong; existing values are never replaced)"
+    )
+
+    parser.add_argument(
+        "--online-replace",
+        action="store_true",
+        help="Implies --online, and also replaces the author with the one Open Library gives when they differ "
+             "(riskier: a wrong match overwrites a correct author)"
+    )
+
+    parser.add_argument(
         "--tui",
         action="store_true",
         help="Open the terminal UI (needs textual: pip install textual)"
@@ -223,6 +238,8 @@ def main():
     if args.epub2_compat:
         print("Warning: --epub2-compat is not implemented yet and is ignored", file=sys.stderr)
 
+    args.online = args.online or args.online_replace
+
     if args.in_place and (args.output or args.batch_output):
         print("Error: --in-place cannot be combined with --output or --batch-output", file=sys.stderr)
         sys.exit(1)
@@ -275,6 +292,8 @@ def main():
                 realign_spine=args.realign_spine,
                 json_reports=args.json_reports,
                 debug=args.debug,
+                online=args.online,
+                online_replace=args.online_replace,
                 verbose=args.verbose,
                 lang=args.lang,
                 keep_toc_format=args.keep_toc_format,
@@ -429,6 +448,14 @@ def main():
             print("Warning: Repair failed, skipping", file=sys.stderr)
             report.validation_errors.append("Repair failed")
     
+    if args.online:
+        phase_output = str(tmp_dir / f"{epub_path.stem}_pO.epub")
+        if run_online(current_epub, phase_output, report, replace=args.online_replace):
+            file_tracker.register_phase_output(0, phase_output)
+            current_epub = phase_output
+            if args.verbose:
+                print(f"\nOnline lookup: {report.debug.get('online')}")
+
     # Rebuild real paragraphs (only touches line-per-paragraph books; the step checks the text itself)
     if "L" in phases:
         phase_output = str(tmp_dir / f"{epub_path.stem}_pL.epub")

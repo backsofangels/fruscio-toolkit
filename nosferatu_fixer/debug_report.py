@@ -109,6 +109,12 @@ def write_debug_report(input_epub: str, output_epub: str, report, dest_dir: Path
         lines.append(f"... {shown - MAX_ROWS} more changed files")
     lines.append(f"{unchanged} documents unchanged")
 
+    online = report.debug.get("online")
+    if online:
+        lines += ["", "## Online lookup (Open Library; can be wrong)",
+                  f"matched: {online['matched'] or 'nothing'}", f"applied: {', '.join(online['applied']) or '-'}"]
+        lines += [f"suggestion (not applied): {s}" for s in online["suggestions"]]
+
     reflow = report.debug.get("reflow")
     if reflow:
         lines += ["", "## Step L, file by file"]

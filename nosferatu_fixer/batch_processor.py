@@ -11,6 +11,7 @@ from .core import PipelineReport
 from .core.epub_utils import install_output
 from .conformance import TextGuard, run_repair
 from .debug_report import write_debug_report
+from .online import run_online
 from .reflow import run_reflow
 from .core.utils import write_csv
 
@@ -63,6 +64,8 @@ class BatchProcessor:
         realign_spine: bool = False,
         json_reports: bool = False,
         debug: bool = False,
+        online: bool = False,
+        online_replace: bool = False,
         verbose: bool = False,
         lang: Optional[str] = None,
         keep_toc_format: bool = False,
@@ -103,6 +106,8 @@ class BatchProcessor:
         self.realign_spine = realign_spine
         self.json_reports = json_reports
         self.debug = debug
+        self.online = online
+        self.online_replace = online_replace
         self.verbose = verbose
         
         # Validate input directory
@@ -243,6 +248,7 @@ class BatchProcessor:
             
             steps = {
                 "R": lambda i, o: run_repair(i, o, report, self.lang),
+                "O": lambda i, o: run_online(i, o, report, replace=self.online_replace),
                 "L": lambda i, o: run_reflow(i, o, report),
                 "1": lambda i, o: run_phase1(i, o, report),
                 "2": lambda i, o: run_phase2(i, o, report, getattr(report, "_ncx_entries", None)),
@@ -259,7 +265,11 @@ class BatchProcessor:
                 current_epub = str(input_epub)
                 guard = TextGuard(report, current_epub)
                 for n, run in steps.items():
-                    if (n if n != "Z" else "R") not in phases or (n == "3" and not self.realign_spine):
+                    if n == "O":
+                        skip = not self.online  # not a --phases letter: the flag decides
+                    else:
+                        skip = (n if n != "Z" else "R") not in phases or (n == "3" and not self.realign_spine)
+                    if skip:
                         continue
                     phase_output = str(Path(tmp_dir) / f"{input_epub.stem}_p{n}.epub")
                     if run(current_epub, phase_output) and guard.accept(n, phase_output, rebase=(n in ("1", "L"))):
