@@ -114,6 +114,7 @@ class Book:
 
     def __init__(self, path: str):
         self.path = str(path)
+        self.lang: Optional[str] = None  # set by repair_epub: the language to write when the book has none
         self.files: dict[str, bytes] = {}
         self.infos = []
         self.fatal: list[Problem] = []
@@ -502,10 +503,21 @@ def rule_metadata(b: Book) -> list[Problem]:
     if not any(_text(t) for t in find("title")):
         problems.append(Problem("metadata.title", "no dc:title"))
     langs = [_text(t) for t in find("language") if _text(t)]
+
+    def set_language():
+        tag = next((t for t in find("language")), None)
+        if tag is None:
+            if not (b.soup.find("package").get("xmlns:dc") or meta.get("xmlns:dc")):
+                meta["xmlns:dc"] = DC_NS
+            tag = b.soup.new_tag("language", nsprefix="dc", namespace=DC_NS)
+            meta.append(tag)
+        tag.string = b.lang
+        b.save_opf()
+    fix_language = set_language if b.lang else None  # only when the user said which language
     if not langs:
-        problems.append(Problem("metadata.language", "no dc:language"))
+        problems.append(Problem("metadata.language", "no dc:language", fix=fix_language))
     elif langs[0].lower() == "und" or not LANG_RE.match(langs[0]):
-        problems.append(Problem("metadata.language", f"language is not a usable code: {langs[0]!r}", severity="warning"))
+        problems.append(Problem("metadata.language", f"language is not a usable code: {langs[0]!r}", severity="warning", fix=fix_language))
 
     def dc(name, text, **attrs):
         tag = b.soup.new_tag(name, nsprefix="dc", namespace=DC_NS)
@@ -798,9 +810,10 @@ class RepairResult:
         return [f"{rule} x{n}" if n > 1 else rule for rule, n in sorted(counts.items())]
 
 
-def repair_epub(src: str, dst: str) -> RepairResult:
-    """Write a repaired copy of src to dst (a plain copy when there is nothing to fix)."""
+def repair_epub(src: str, dst: str, lang: Optional[str] = None) -> RepairResult:
+    """Write a repaired copy of src to dst (a plain copy when there is nothing to fix). lang fills a missing language."""
     book = Book(src)
+    book.lang = lang
     fixed, left = _run(book, apply=True)
     if not fixed:
         if not book.fatal:
@@ -810,10 +823,10 @@ def repair_epub(src: str, dst: str) -> RepairResult:
     return RepairResult(fixed, check_epub(dst))
 
 
-def run_repair(input_epub: str, output_epub: str, report) -> bool:
+def run_repair(input_epub: str, output_epub: str, report, lang: Optional[str] = None) -> bool:
     """Pipeline step R: repair, and record what was done on the report."""
     try:
-        result = repair_epub(input_epub, output_epub)
+        result = repair_epub(input_epub, output_epub, lang)
     except Exception as e:  # a repair bug must not take the pipeline down
         report.validation_errors.append(f"Repair failed: {e}")
         return False

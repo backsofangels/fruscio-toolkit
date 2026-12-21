@@ -64,7 +64,7 @@ class BatchProcessor:
         json_reports: bool = False,
         debug: bool = False,
         verbose: bool = False,
-        lang: str = "en",
+        lang: Optional[str] = None,
         keep_toc_format: bool = False,
         toc_depth: int = 3,
         validate: bool = False,
@@ -242,15 +242,15 @@ class BatchProcessor:
                     )
             
             steps = {
-                "R": lambda i, o: run_repair(i, o, report),
+                "R": lambda i, o: run_repair(i, o, report, self.lang),
                 "L": lambda i, o: run_reflow(i, o, report),
                 "1": lambda i, o: run_phase1(i, o, report),
                 "2": lambda i, o: run_phase2(i, o, report, getattr(report, "_ncx_entries", None)),
                 "3": lambda i, o: run_phase3(i, o, report),
                 "4": lambda i, o: run_phase4(i, o, report, keep_toc_format=self.keep_toc_format, max_depth=self.toc_depth),
-                "5": lambda i, o: run_phase5(i, o, report, self.lang),
+                "5": lambda i, o: run_phase5(i, o, report, self.lang or "en"),
                 "6": lambda i, o: run_phase6(i, o, report),
-                "Z": lambda i, o: run_repair(i, o, report),  # last repair pass, after the phases that can drop anchors
+                "Z": lambda i, o: run_repair(i, o, report, self.lang),  # last repair pass, after the phases that can drop anchors
             }
             failed = []
             

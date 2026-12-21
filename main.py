@@ -98,9 +98,9 @@ def main():
     
     parser.add_argument(
         "--lang",
-        default="en",
+        default=None,
         choices=["en", "it"],
-        help="Language for typography rules (default: en)"
+        help="Book language: typography rules (default: en) and dc:language when the book has none or UND"
     )
     
     parser.add_argument(
@@ -373,7 +373,7 @@ def main():
         if args.verbose:
             print("\nRunning R: Structural repair...")
         phase_output = str(tmp_dir / f"{epub_path.stem}_pR.epub")
-        success = run_repair(current_epub, phase_output, report) and guard.accept("R", phase_output)
+        success = run_repair(current_epub, phase_output, report, args.lang) and guard.accept("R", phase_output)
         if success:
             file_tracker.register_phase_output(0, phase_output)
             current_epub = phase_output
@@ -489,7 +489,7 @@ def main():
             print("\nRunning Phase 5: Typogrify (Typography)...")
         
         phase_output = str(tmp_dir / f"{epub_path.stem}_p5.epub")
-        success = run_phase5(current_epub, phase_output, report, args.lang)
+        success = run_phase5(current_epub, phase_output, report, args.lang or "en")
         success = success and guard.accept("5", phase_output)
         
         if success:
@@ -522,7 +522,7 @@ def main():
     # Last repair pass: the phases above can remove anchors that links still point to
     if "R" in phases:
         phase_output = str(tmp_dir / f"{epub_path.stem}_pZ.epub")
-        if run_repair(current_epub, phase_output, report) and guard.accept("R", phase_output):
+        if run_repair(current_epub, phase_output, report, args.lang) and guard.accept("R", phase_output):
             file_tracker.register_phase_output(0, phase_output)
             current_epub = phase_output
             if args.verbose:

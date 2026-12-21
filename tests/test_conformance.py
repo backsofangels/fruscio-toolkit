@@ -204,6 +204,29 @@ class TestMetadata(Base):
         self.assertEqual(problem.severity, "warning")
 
 
+class TestLanguage(Base):
+    def lang_of(self, epub):
+        return re.findall(r"<dc:language>([^<]*)</dc:language>", self.read(epub, "content.opf"))
+
+    def test_und_is_replaced_only_when_a_language_is_given(self):
+        src = self.book(language="UND")
+        repair_epub(src, str(self.tmp / "a.epub"), None)
+        self.assertEqual(self.lang_of(str(self.tmp / "a.epub")), ["UND"])
+        repair_epub(src, str(self.tmp / "b.epub"), "it")
+        self.assertEqual(self.lang_of(str(self.tmp / "b.epub")), ["it"])
+
+    def test_a_missing_language_is_added(self):
+        src = self.book()
+        self.edit_opf(src, "<dc:language>en</dc:language>", "")
+        repair_epub(src, str(self.tmp / "c.epub"), "it")
+        self.assertEqual(self.lang_of(str(self.tmp / "c.epub")), ["it"])
+
+    def test_a_valid_language_is_never_overwritten(self):
+        src = self.book(language="fr")
+        repair_epub(src, str(self.tmp / "d.epub"), "it")
+        self.assertEqual(self.lang_of(str(self.tmp / "d.epub")), ["fr"])
+
+
 class TestEpub3(Base):
     def test_epub2_package_and_doctype_are_upgraded(self):
         doc = ('<?xml version="1.0"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" '
