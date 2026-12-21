@@ -218,6 +218,7 @@ python main.py around-the-world.epub --realign-spine        # Phase 3 opt-in
 python main.py around-the-world.epub --lang it              # Language
 python main.py around-the-world.epub --epub2-compat         # EPUB2 output
 python main.py around-the-world.epub --validate             # epubcheck
+python main.py --cbz comic.cbz [--webp] [--device nexus7]  # CBZ for a device: resize + JPEG 85 (or WebP 80); Supergirl 942 MB -> 68 MB (JPEG) / 48 MB (WebP)
 python main.py around-the-world.epub --debug                # reports/<book>_debug.txt: read it instead of opening the EPUB
 python main.py around-the-world.epub --debug-output         # Keep intermediate files
 python main.py around-the-world.epub --json-reports         # Generate JSON debug reports

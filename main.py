@@ -165,6 +165,26 @@ def main():
     )
 
     parser.add_argument(
+        "--cbz",
+        default=None,
+        metavar="PATH",
+        help="Optimize a .cbz file or a folder of them for a device (needs Pillow): "
+             "pages larger than the screen are resized. Output: --output (file) or --batch-output (folder)"
+    )
+
+    parser.add_argument(
+        "--webp",
+        action="store_true",
+        help="With --cbz: re-encode resized pages as WebP (smaller; the reader must support it)"
+    )
+
+    parser.add_argument(
+        "--device",
+        default="nexus7",
+        help="With --cbz: target device profile (default: nexus7, 800x1280)"
+    )
+
+    parser.add_argument(
         "--csv",
         default=None,
         metavar="PATH",
@@ -199,6 +219,20 @@ def main():
     if args.in_place and (args.output or args.batch_output):
         print("Error: --in-place cannot be combined with --output or --batch-output", file=sys.stderr)
         sys.exit(1)
+
+    # ========== CBZ MODE ==========
+    if args.cbz:
+        from nosferatu_fixer.cbz import DEVICES, optimize_path, print_cbz
+        if args.device not in DEVICES:
+            print(f"Error: unknown device {args.device!r} (known: {', '.join(DEVICES)})", file=sys.stderr)
+            sys.exit(1)
+        if not Path(args.cbz).exists():
+            print(f"Error: not found: {args.cbz}", file=sys.stderr)
+            sys.exit(1)
+        rows = optimize_path(Path(args.cbz), Path(args.batch_output or args.output) if (args.batch_output or args.output) else None,
+                             args.device, args.skip_existing, args.webp)
+        print_cbz(rows)
+        sys.exit(1 if any(isinstance(r, str) and r.startswith(("failed", "output")) for _, r in rows) else 0)
 
     # ========== AUDIT MODE ==========
     if args.audit:
