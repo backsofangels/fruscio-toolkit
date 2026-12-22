@@ -1,5 +1,7 @@
 """Web page server (--serve): token, upload, run, download. Run: python -m unittest tests.test_web"""
 
+import http.client
+import io
 import json
 import tempfile
 import threading
@@ -11,7 +13,11 @@ from pathlib import Path
 from zipfile import ZipFile
 
 from fruscio_toolkit.web import Server, clean_name, parse_debug_report
-from tests.builders import build_epub, page
+from tests.builders import add_cover, build_epub, numbered_points, page
+
+PNG = bytes.fromhex(
+    "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360f8cfc00000030101"
+    "00c9fe92ef0000000049454e44ae426082")
 
 
 class TestWeb(unittest.TestCase):
@@ -92,6 +98,15 @@ class TestWeb(unittest.TestCase):
             self.assertEqual(z.namelist(), ["Il libro_clean.epub"])
         self.assertTrue(self.book.exists())  # the original is never touched
 
+    def test_the_epub_2_option_writes_an_epub_2(self):
+        rid, run = self.go("epub", [self.upload()], {"epub2": True})
+        f = run["files"][0]
+        self.assertIn(f["state"], ("done", "warn"), f)
+        self.assertEqual(f["output"], "Il libro_clean_epub2.epub")
+        with ZipFile(io.BytesIO(self.call(f"files/{rid}/0")[1])) as z:
+            self.assertIn(b'version="2.0"', next(z.read(n) for n in z.namelist() if n.endswith(".opf")))
+        self.assertEqual(f["after"]["problems"], 0)  # the EPUB 3 rules are not held against an EPUB 2
+
     def test_check_books_runs_the_audit_without_writing(self):
         _, run = self.go("check", [self.upload()])
         f = run["files"][0]
@@ -117,6 +132,106 @@ class TestWeb(unittest.TestCase):
             time.sleep(0.5)
         self.assertTrue(run["finished"])
         self.assertIn("stopped", [f["state"] for f in run["files"]])
+        for i, f in enumerate(run["files"]):
+            if f["state"] == "stopped":  # no file is written or offered, and the upload is still there to run again
+                self.assertIsNone(f["output"])
+                self.assertFalse((self.server.runs[rid].root / "out" / str(i)).exists())
+                self.assertIn(f["upload"], self.server.uploads)
+                self.assertTrue(self.server.uploads[f["upload"]].exists())
+        keep = [f["upload"] for f in run["files"] if f["state"] == "stopped"]
+        self.post("api/clear", {"run": rid, "keep": keep})
+        self.assertTrue(all(k in self.server.uploads for k in keep))
+
+    def post(self, path, body):
+        return json.loads(self.call(path, json.dumps(body).encode(), "POST", {"Content-Type": "application/json"})[1])
+
+    def test_a_second_server_cannot_share_a_busy_port(self):
+        with self.assertRaises(OSError):
+            Server(self.server.server_address[1])
+
+    def test_a_cut_off_upload_is_never_kept(self):
+        before = set(self.server.uploads)
+        c = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1])
+        c.putrequest("PUT", f"/{self.server.token}/api/upload")
+        c.putheader("X-Name", "half.epub")
+        c.putheader("Content-Length", "5000")
+        c.endheaders()
+        c.send(b"PK" * 10)
+        c.close()  # the body stops 4980 bytes short
+        time.sleep(1)
+        self.assertEqual(set(self.server.uploads), before)
+        self.assertFalse(any(p.name == "half.epub" for p in (self.server.root / "up").rglob("*")))
+
+    def test_remove_deletes_the_uploaded_copy(self):
+        uid = self.upload("gone.epub")
+        path = self.server.uploads[uid]
+        self.post("api/remove", {"id": uid})
+        self.assertNotIn(uid, self.server.uploads)
+        self.assertFalse(path.exists())
+
+    def test_clear_deletes_a_finished_run_and_its_uploads(self):
+        uid = self.upload("clearme.epub")
+        src = self.server.uploads[uid]
+        rid, _ = self.go("epub", [uid])
+        run_dir = self.server.runs[rid].root
+        self.assertTrue(run_dir.exists())
+        self.post("api/clear", {"run": rid})
+        self.assertNotIn(rid, self.server.runs)
+        self.assertFalse(run_dir.exists() or src.exists())
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            self.call(f"files/{rid}/0")
+        self.assertEqual(e.exception.code, 404)
+
+    def test_clear_waits_for_a_running_run(self):
+        ids = [self.upload(f"slow{i}.epub") for i in range(3)]
+        rid = self.post("api/run", {"job": "epub", "files": ids})["id"]
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            self.post("api/clear", {"run": rid})
+        self.assertEqual(e.exception.code, 409)
+        self.post(f"api/run/{rid}/stop", {})
+        for _ in range(240):
+            if json.loads(self.call(f"api/run/{rid}")[1])["finished"]:
+                break
+            time.sleep(0.5)
+        self.post("api/clear", {"run": rid})
+
+    def test_the_estimate_counts_big_pages_and_says_nothing_for_other_files(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Pillow is not installed")
+        page_bytes = io.BytesIO()
+        Image.new("RGB", (1600, 2400), "white").save(page_bytes, "PNG")
+        buf = io.BytesIO()
+        with ZipFile(buf, "w") as z:
+            z.writestr("1.png", page_bytes.getvalue())
+        est = json.loads(self.call(f"api/estimate/{self.upload('c.cbz', buf.getvalue())}")[1])
+        self.assertEqual((est["pages"], est["over"]["800x1280"], est["over"]["1600x2560"]), (1, 1, 0))
+        self.assertEqual(json.loads(self.call(f"api/estimate/{self.upload('r.cbr', b'Rar!junk')}")[1]), {})
+
+    def test_the_preview_shows_cover_and_contents_before_and_after(self):
+        book = Path(self.tmp.name) / "Cover.epub"
+        build_epub(book, {"c1.xhtml": page("<h1>Uno</h1><p>testo</p>"), "c2.xhtml": page("<h1>Due</h1><p>altro</p>")},
+                   ncx_points=numbered_points(("Uno", "c1.xhtml"), ("Due", "c2.xhtml")))
+        add_cover(book, PNG)
+        rid, run = self.go("epub", [self.upload("Cover.epub", book.read_bytes())])
+        self.assertIn(run["files"][0]["state"], ("done", "warn"), run["files"][0])
+        pv = json.loads(self.call(f"api/preview/{rid}/0")[1])
+        self.assertEqual(pv["before"], {"cover": True, "toc": ["Uno", "Due"], "count": 2})
+        self.assertTrue(pv["after"]["cover"] and pv["after"]["count"] >= 2, pv)
+        for which in ("before", "after"):
+            req = urllib.request.urlopen(urllib.request.Request(f"{self.server.url}files/{rid}/0/cover/{which}"))
+            self.assertEqual((req.headers["Content-Type"], req.headers["X-Content-Type-Options"], req.read()), ("image/png", "nosniff", PNG))
+
+    def test_a_cover_that_is_not_a_plain_image_is_never_served(self):
+        book = Path(self.tmp.name) / "Svg.epub"
+        build_epub(book, {"c1.xhtml": page("<p>x</p>")})
+        add_cover(book, b"<svg xmlns='http://www.w3.org/2000/svg'><script>1</script></svg>", "cover.svg", "image/svg+xml")
+        rid, _ = self.go("epub", [self.upload("Svg.epub", book.read_bytes())])
+        self.assertFalse(json.loads(self.call(f"api/preview/{rid}/0")[1])["before"]["cover"])
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            self.call(f"files/{rid}/0/cover/before")
+        self.assertEqual(e.exception.code, 404)
 
     def test_names_are_made_safe_and_the_report_is_parsed(self):
         self.assertEqual(clean_name("..\\..\\x/evil name?.epub"), "evil name_.epub")

@@ -10,7 +10,7 @@ Usage:
     python main.py around-the-world.epub --output <path>
     python main.py around-the-world.epub --realign-spine
     python main.py around-the-world.epub --lang it
-    python main.py around-the-world.epub --epub2-compat
+    python main.py around-the-world.epub --epub2
     python main.py around-the-world.epub --validate
     python main.py around-the-world.epub --in-place
 """
@@ -96,14 +96,14 @@ def main():
     parser.add_argument(
         "--lang",
         default=None,
-        choices=["en", "it"],
+        choices=["en", "it", "fr", "es"],
         help="Book language: typography rules (default: en) and dc:language when the book has none or UND"
     )
     
     parser.add_argument(
-        "--epub2-compat",
+        "--epub2",
         action="store_true",
-        help="Output EPUB 2.0 compatible format"
+        help="Write EPUB 2.0.1 instead of EPUB 3, for readers that cannot open EPUB 3 (default: EPUB 3)"
     )
     
     parser.add_argument(
@@ -163,7 +163,7 @@ def main():
         "--port",
         type=int,
         default=0,
-        help="With --serve: port to listen on (default: any free port)"
+        help="With --serve: port to listen on (default: 8737, or any free port when that one is taken)"
     )
 
     parser.add_argument(
@@ -200,9 +200,6 @@ def main():
     )
     
     args = parser.parse_args()
-
-    if args.epub2_compat:
-        print("Warning: --epub2-compat is not implemented yet and is ignored", file=sys.stderr)
 
     args.online = args.online or args.online_replace
 
@@ -510,6 +507,24 @@ def main():
         else:
             print("Warning: final repair pass failed, skipping", file=sys.stderr)
     
+    # EPUB 2 is written last of the repairs, because they all upgrade to EPUB 3; the text guard still applies
+    if args.epub2:
+        from fruscio_toolkit.epub2 import to_epub2
+        phase_output = str(tmp_dir / f"{epub_path.stem}_e2.epub")
+        try:
+            to_epub2(current_epub, phase_output)
+            ok = guard.accept("EPUB 2", phase_output)
+        except Exception as e:
+            ok = False
+            report.warnings.append(f"EPUB 2 conversion failed: {e}")
+        if ok:
+            file_tracker.register_phase_output(8, phase_output)
+            current_epub = phase_output
+            if args.verbose:
+                print("\nConverted to EPUB 2.0.1")
+        else:
+            print("Warning: EPUB 2 conversion discarded, the output stays EPUB 3", file=sys.stderr)
+
     # Run Phase 7 if requested (validation + F1 scoring)
     if "7" in phases:
         if args.verbose:

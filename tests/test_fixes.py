@@ -130,6 +130,29 @@ class TestFixes(unittest.TestCase):
         self.assertTrue(run_phase5(src, out, PipelineReport(input=src), "it"))
         self.assertIn("«ciao»", self.read(out, "c1.xhtml"))
 
+    def test_quotes_pair_only_real_quoted_passages(self):
+        from fruscio_toolkit.pipeline.phase5 import Phase5Typogrifier as P
+        self.assertEqual(P._convert_italian_quotes('disse "ciao" e "addio"'), "disse «ciao» e «addio»")
+        self.assertEqual(P._convert_italian_quotes('" e "'), '" e "')  # the gap between two quoted bits: left alone
+        self.assertEqual(P._convert_italian_quotes('"unico"'), "«unico»")
+        self.assertEqual(P._convert_italian_quotes("già «fatto»"), "già «fatto»")
+
+    def test_french_spaces_are_changed_never_added(self):
+        from fruscio_toolkit.pipeline.phase5 import Phase5Typogrifier as P
+        self.assertEqual(P._apply_nbsps_french("Quoi ? Oui ! Voici : un ; deux"), "Quoi\u202f? Oui\u202f! Voici\u00a0: un\u202f; deux")
+        self.assertEqual(P._apply_nbsps_french("Quoi? http://x.org 12:30"), "Quoi? http://x.org 12:30")
+        self.assertEqual(P._convert_french_quotes('il dit "oui" puis «non»'), "il dit «\u00a0oui\u00a0» puis «\u00a0non\u00a0»")
+        again = P._convert_french_quotes("«\u00a0oui\u00a0»")
+        self.assertEqual(P._convert_french_quotes(again), again)  # running it twice changes nothing
+
+    def test_phase5_french_and_spanish_leave_the_text_alone(self):
+        src = make_epub(self.tmp / "in.epub")
+        for lang, quote in (("fr", "«\u00a0ciao\u00a0»"), ("es", "«ciao»")):
+            out = str(self.tmp / f"p5{lang}.epub")
+            self.assertTrue(run_phase5(src, out, PipelineReport(input=src), lang))
+            self.assertIn(quote, self.read(out, "c1.xhtml"))
+        self.assertNotIn("¿", self.read(str(self.tmp / "p5es.epub"), "c1.xhtml"))  # no ¿ or ¡ is ever added
+
 
 if __name__ == "__main__":
     unittest.main()

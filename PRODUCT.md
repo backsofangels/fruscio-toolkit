@@ -29,7 +29,7 @@ Runs on the user's PC next to the CLI (same code, same flags). The web page uplo
 ## Capabilities and Constraints
 
 - Three jobs, each on one or many files: fix books, shrink comics, check books.
-- Options mirrored from the CLI: TOC depth, language, online lookup (opt-in; sends title and author to openlibrary.org; results can be wrong; a second option replaces a different author), debug report, epubcheck validation, WebP for CBZ, screen resolution profile (six generic resolutions).
+- Options mirrored from the CLI: TOC depth, language (Italian, English, French, Spanish: also the typography), EPUB 2 output (opt-in), online lookup (opt-in; sends title and author to openlibrary.org; results can be wrong; a second option replaces a different author), debug report, epubcheck validation, WebP for CBZ, screen resolution profile (six generic resolutions).
 - Long runs (a CBZ of 900 MB takes about a minute; online lookup is one request a second): progress and cancel are needed.
 - Output must report what changed, what was skipped and why, and any warning.
 - Decided: files travel by upload and download; the server listens on 127.0.0.1 only. Several files can be uploaded in one run (no folder jobs, no zip upload); results are individual downloads plus a zip of all.

@@ -1,11 +1,14 @@
 """CBZ optimizer. Run: python -m unittest tests.test_cbz"""
 
 import io
+import struct
 import subprocess
 import sys
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
+from unittest import mock
 from zipfile import ZIP_STORED, ZipFile
 
 try:
@@ -124,6 +127,69 @@ class TestCbz(unittest.TestCase):
         src = self.cbz("book.cbz")
         r = subprocess.run([sys.executable, MAIN, "--cbz", str(src), "--device", "nope"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 1)
+
+    def test_the_estimate_counts_the_pages_bigger_than_each_screen(self):
+        from fruscio_toolkit.cbz import estimate_cbz
+        src = self.cbz(pages={"a.jpg": jpeg(1000, 1500), "b.jpg": jpeg(600, 900), "c.jpg": jpeg(1500, 1000)})
+        r = estimate_cbz(str(src))
+        self.assertEqual(r["pages"], 3)
+        # b.jpg (600x900) fits every screen; a.jpg and c.jpg (turned sideways) are too big for the two small ones only
+        self.assertEqual((r["over"]["720x1280"], r["over"]["800x1280"], r["over"]["1080x1920"], r["over"]["1600x2560"]), (2, 2, 0, 0))
+
+    def test_the_size_estimate_is_measured_and_close_to_the_real_result(self):
+        from fruscio_toolkit.cbz import estimate_cbz, optimize_cbz, sample_page
+        src = self.cbz(pages={f"{i}.jpg": jpeg(1600, 2400) for i in range(8)})
+        est = estimate_cbz(str(src), "800x1280")
+        real = optimize_cbz(str(src), str(self.tmp / "real.cbz"), "800x1280")
+        self.assertLess(est["after"], est["before"])
+        self.assertLess(abs(est["after"] - real.after) / real.after, 0.15)
+        self.assertEqual(estimate_cbz(str(src), "1600x2560")["after"], est["before"])  # nothing to shrink on a screen that fits it
+        with Image.open(io.BytesIO(sample_page(str(src), "800x1280"))) as img:
+            self.assertLessEqual(img.size, (800, 1280))
+        self.assertIsNone(sample_page(str(src), "1600x2560"))
+
+    def test_a_zip_named_cbr_is_read_as_the_zip_it_is(self):
+        from fruscio_toolkit.cbz import optimize_path
+        src = self.cbz("book.cbr")
+        (_, r), = optimize_path(src, self.tmp / "out.cbz", "800x1280")
+        self.assertEqual((r.pages, r.resized), (2, 2))
+
+    def test_an_unknown_archive_and_a_missing_rar_tool_are_plain_errors(self):
+        from fruscio_toolkit.cbz import NEEDS_TOOL, optimize_path
+        junk = self.tmp / "junk.cbr"
+        junk.write_bytes(b"not an archive at all")
+        (_, r), = optimize_path(junk, self.tmp / "a.cbz", "800x1280")
+        self.assertIn("not a ZIP or RAR", r)
+        rar = self.tmp / "real.cbr"
+        rar.write_bytes(rar4({"1.jpg": b"x"}))
+        with mock.patch("fruscio_toolkit.cbz._rar_tool", return_value=None):
+            (_, r), = optimize_path(rar, self.tmp / "b.cbz", "800x1280")
+        self.assertEqual(r, f"failed: {NEEDS_TOOL}")
+        self.assertFalse((self.tmp / "b.cbz").exists())
+
+    def test_a_real_rar_is_unpacked_in_natural_order_and_shrunk(self):
+        from fruscio_toolkit.cbz import _rar_tool, optimize_path
+        if not _rar_tool():
+            self.skipTest("no 7-Zip, UnRAR or bsdtar here")
+        src = self.tmp / "book.cbr"
+        src.write_bytes(rar4({"p10.jpg": jpeg(1600, 2400), "p2.jpg": jpeg(1600, 2400)}))
+        (_, r), = optimize_path(src, self.tmp / "out.cbz", "800x1280")
+        self.assertEqual((r.pages, r.resized), (2, 2), r)
+        with ZipFile(self.tmp / "out.cbz") as z:
+            self.assertEqual(z.namelist(), ["p2.jpg", "p10.jpg"])
+
+
+def rar4(files: dict) -> bytes:
+    """A RAR 4 archive that stores its files uncompressed: small enough to build by hand for a test."""
+    def block(kind, flags, body):
+        head = struct.pack("<BHH", kind, flags, 7 + len(body)) + body
+        return struct.pack("<H", zlib.crc32(head) & 0xFFFF) + head
+    out = b"Rar!\x1a\x07\x00" + block(0x73, 0, b"\0" * 6)
+    for name, data in files.items():
+        n = name.encode()
+        fields = struct.pack("<IIBIIBBHI", len(data), len(data), 2, zlib.crc32(data), 0x5A210000, 20, 0x30, len(n), 0x20)
+        out += block(0x74, 0x8000, fields + n) + data
+    return out
 
 
 if __name__ == "__main__":

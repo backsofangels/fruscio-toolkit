@@ -82,6 +82,22 @@ def build_epub(
     return str(path)
 
 
+def add_cover(path, data: bytes, name: str = "cover.png", media: str = "image/png") -> None:
+    """Give a book built by build_epub a cover image, declared the EPUB 2 way (meta name="cover")."""
+    with ZipFile(path) as zf:
+        entries = {i.filename: zf.read(i.filename) for i in zf.infolist()}
+    opf_path = re.search(r'full-path="([^"]+)"', entries["META-INF/container.xml"].decode()).group(1)
+    opf = entries[opf_path].decode()
+    opf = opf.replace("</metadata>", '<meta name="cover" content="cov"/></metadata>')
+    opf = opf.replace("</manifest>", f'<item id="cov" href="{name}" media-type="{media}"/></manifest>')
+    entries[opf_path] = opf.encode()
+    entries[posixpath.join(posixpath.dirname(opf_path), name)] = data
+    with ZipFile(path, "w") as zf:
+        zf.writestr("mimetype", entries.pop("mimetype"), compress_type=ZIP_STORED)
+        for n, d in entries.items():
+            zf.writestr(n, d, compress_type=ZIP_DEFLATED)
+
+
 def numbered_points(*specs: tuple) -> str:
     """navPoint XML from (label, src) pairs, all at top level."""
     return "".join(
