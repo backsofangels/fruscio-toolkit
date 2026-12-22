@@ -12,23 +12,39 @@ Usage:
     python main.py around-the-world.epub --lang it
     python main.py around-the-world.epub --epub2-compat
     python main.py around-the-world.epub --validate
+    python main.py around-the-world.epub --in-place
+    python main.py --audit books/ --csv audit.csv
+    python main.py --batch-input books/ --batch-output cleaned/ --skip-existing --csv summary.csv
+    python main.py --batch-input books/ --in-place
 """
 
 import argparse
 import sys
+from zipfile import is_zipfile
 from pathlib import Path
 
-from nosferatu_fixer.core import PipelineReport
-from nosferatu_fixer.core.file_manager import PipelineFileTracker
-from nosferatu_fixer.batch_processor import BatchProcessor
-from nosferatu_fixer.pipeline import (
+from fruscio_toolkit.debug_report import write_debug_report
+from fruscio_toolkit.online import run_online
+from fruscio_toolkit.reflow import run_reflow
+from fruscio_toolkit.conformance import TextGuard, check_epub, print_problems, run_repair
+from fruscio_toolkit.audit import audit_dir, print_audit, save_audit_csv
+from fruscio_toolkit.core import PipelineReport
+from fruscio_toolkit.core.epub_utils import install_output
+from fruscio_toolkit.core.file_manager import PipelineFileTracker
+from fruscio_toolkit.batch_processor import BatchProcessor
+from fruscio_toolkit.pipeline import (
     run_phase0, run_phase1, run_phase2, run_phase3, run_phase4, run_phase5,
     run_phase6, run_phase7
 )
 
 
 def main():
+    # Redirected stdout on Windows is cp1252: a "✓" in a summary used to crash the run
+    sys.stdout.reconfigure(errors="replace")
+    sys.stderr.reconfigure(errors="replace")
+
     parser = argparse.ArgumentParser(
+        prog="fruscio-toolkit",
         description="Transform wild EPUB (Gutenberg/Calibre) into clean Standard Ebooks EPUB"
     )
     
@@ -53,8 +69,21 @@ def main():
     
     parser.add_argument(
         "--phases",
-        default="0,1,2,3,4,5,6,7",
-        help="Comma-separated list of phases to run (default: all)"
+        default="0,R,L,1,2,3,4,5,6,7",
+        help="Comma-separated list of phases to run (default: all). R = structural repair, L = rebuild paragraphs of PDF-converted books"
+    )
+
+    parser.add_argument(
+        "--toc-depth",
+        type=int,
+        default=3,
+        help="Keep only this many TOC levels (default: 3, 0 = all)"
+    )
+
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="List conformance problems of the EPUB and exit (exit 1 on errors); nothing is written"
     )
     
     parser.add_argument(
@@ -71,9 +100,9 @@ def main():
     
     parser.add_argument(
         "--lang",
-        default="en",
+        default=None,
         choices=["en", "it"],
-        help="Language for typography rules (default: en)"
+        help="Book language: typography rules (default: en) and dc:language when the book has none or UND"
     )
     
     parser.add_argument(
@@ -88,6 +117,12 @@ def main():
         help="Run epubcheck validation at end"
     )
     
+    parser.add_argument(
+        "--debug",
+        action="store_true",
+        help="Write reports/<book>_debug.txt: what changed, problems left, epubcheck, TOC (read it instead of opening the EPUB)"
+    )
+
     parser.add_argument(
         "--debug-output",
         action="store_true",
@@ -125,27 +160,145 @@ def main():
     )
     
     parser.add_argument(
+        "--audit",
+        default=None,
+        metavar="DIR",
+        help="Diagnose every EPUB in DIR (Phase 0 only, writes nothing), worst first"
+    )
+
+    parser.add_argument(
+        "--online",
+        action="store_true",
+        help="Fill missing cover, language, publisher and creator from Open Library (sends title and author to "
+             "openlibrary.org; matches can be wrong; existing values are never replaced)"
+    )
+
+    parser.add_argument(
+        "--online-replace",
+        action="store_true",
+        help="Implies --online, and also replaces the author with the one Open Library gives when they differ "
+             "(riskier: a wrong match overwrites a correct author)"
+    )
+
+    parser.add_argument(
+        "--tui",
+        action="store_true",
+        help="Open the terminal UI (needs textual: pip install textual)"
+    )
+
+    parser.add_argument(
+        "--cbz",
+        default=None,
+        metavar="PATH",
+        help="Optimize a .cbz file or a folder of them for a device (needs Pillow): "
+             "pages larger than the screen are resized. Output: --output (file) or --batch-output (folder)"
+    )
+
+    parser.add_argument(
+        "--webp",
+        action="store_true",
+        help="With --cbz: re-encode resized pages as WebP (smaller; the reader must support it)"
+    )
+
+    parser.add_argument(
+        "--device",
+        default="nexus7",
+        help="With --cbz: target device profile (default: nexus7, 800x1280)"
+    )
+
+    parser.add_argument(
+        "--csv",
+        default=None,
+        metavar="PATH",
+        help="With --audit or --batch-input: also save the results as a CSV file"
+    )
+
+    parser.add_argument(
+        "--skip-existing",
+        action="store_true",
+        help="Batch mode: skip books already done (output not older than input; "
+             "with --in-place: a .orig backup exists)"
+    )
+
+    parser.add_argument(
+        "--in-place",
+        action="store_true",
+        help="Overwrite the input EPUB, keeping the original as <name>.epub.orig "
+             "(no --output / --batch-output)"
+    )
+
+    parser.add_argument(
         "--keep-toc-format",
         action="store_true",
         help="Keep original TOC format (NCX for EPUB2, nav.xhtml for EPUB3) instead of regenerating both"
     )
     
     args = parser.parse_args()
-    
+
+    if args.epub2_compat:
+        print("Warning: --epub2-compat is not implemented yet and is ignored", file=sys.stderr)
+
+    args.online = args.online or args.online_replace
+
+    if args.in_place and (args.output or args.batch_output):
+        print("Error: --in-place cannot be combined with --output or --batch-output", file=sys.stderr)
+        sys.exit(1)
+
+    if args.tui:
+        from fruscio_toolkit.tui import run_tui
+        run_tui()
+        sys.exit(0)
+
+    # ========== CBZ MODE ==========
+    if args.cbz:
+        from fruscio_toolkit.cbz import DEVICES, optimize_path, print_cbz
+        if args.device not in DEVICES:
+            print(f"Error: unknown device {args.device!r} (known: {', '.join(DEVICES)})", file=sys.stderr)
+            sys.exit(1)
+        if not Path(args.cbz).exists():
+            print(f"Error: not found: {args.cbz}", file=sys.stderr)
+            sys.exit(1)
+        rows = optimize_path(Path(args.cbz), Path(args.batch_output or args.output) if (args.batch_output or args.output) else None,
+                             args.device, args.skip_existing, args.webp)
+        print_cbz(rows)
+        sys.exit(1 if any(isinstance(r, str) and r.startswith(("failed", "output")) for _, r in rows) else 0)
+
+    # ========== AUDIT MODE ==========
+    if args.audit:
+        try:
+            rows = audit_dir(Path(args.audit))
+        except ValueError as e:
+            print(f"Error: {e}", file=sys.stderr)
+            sys.exit(1)
+        print_audit(rows)
+        if args.csv:
+            save_audit_csv(rows, args.csv)
+            print(f"CSV saved to: {args.csv}")
+        sys.exit(0)
+
     # ========== BATCH MODE ==========
     if args.batch_input:
-        if not args.batch_output:
-            print("Error: --batch-output required when using --batch-input", file=sys.stderr)
+        if not args.batch_output and not args.in_place:
+            print("Error: --batch-output (or --in-place) required when using --batch-input", file=sys.stderr)
             sys.exit(1)
-        
+
         try:
             processor = BatchProcessor(
                 input_dir=Path(args.batch_input),
-                output_dir=Path(args.batch_output),
+                output_dir=Path(args.batch_output) if args.batch_output else None,
+                skip_existing=args.skip_existing,
+                in_place=args.in_place,
                 phases=args.phases,
                 realign_spine=args.realign_spine,
                 json_reports=args.json_reports,
-                verbose=args.verbose
+                debug=args.debug,
+                online=args.online,
+                online_replace=args.online_replace,
+                verbose=args.verbose,
+                lang=args.lang,
+                keep_toc_format=args.keep_toc_format,
+                toc_depth=args.toc_depth,
+                validate=args.validate,
             )
             
             # Process all EPUBs
@@ -158,9 +311,12 @@ def main():
             if args.batch_report:
                 report_file = processor.save_batch_report()
                 print(f"\nBatch report saved to: {report_file}")
-            
-            # Exit with success
-            sys.exit(0)
+
+            if args.csv:
+                processor.save_csv(args.csv)
+                print(f"CSV saved to: {args.csv}")
+
+            sys.exit(1 if batch_report.processed_failed else 0)
         
         except Exception as e:
             print(f"Error: Batch processing failed: {e}", file=sys.stderr)
@@ -176,9 +332,34 @@ def main():
     if not epub_path.exists():
         print(f"Error: Input EPUB not found: {epub_path}", file=sys.stderr)
         sys.exit(1)
+    if not is_zipfile(epub_path):
+        print(f"Error: Not a valid EPUB (not a zip file): {epub_path}", file=sys.stderr)
+        sys.exit(1)
     
+    if args.check:
+        problems = check_epub(str(epub_path))
+        print_problems(problems)
+        sys.exit(1 if any(p.severity == "error" for p in problems) else 0)
+
+    # Dry run: Phase 0 diagnosis only, nothing is written
+    if args.dry_run:
+        report = run_phase0(str(epub_path), None)
+        print(f"EPUB version: {report.epub_version}")
+        print(f"Language: {report.language or 'unknown'}")
+        print(f"Spine items: {report.spine_items}")
+        print(f"Original TOC entries: {report.original_toc_entries} ({report.original_toc_format})")
+        print(f"Semantic headings: {report.semantic_headings_found}")
+        print(f"Markup quality: {report.markup_quality}")
+        print(f"Dominant pattern: {report.dominant_pattern}")
+        print(f"Recommended phases: {', '.join(report.recommended_phases)}")
+        for err in report.validation_errors:
+            print(f"Error: {err}", file=sys.stderr)
+        sys.exit(1 if report.drm else 0)
+
     # Determine output path
-    if args.output:
+    if args.in_place:
+        output_path = str(epub_path)
+    elif args.output:
         output_path = args.output
     else:
         stem = epub_path.stem
@@ -250,7 +431,42 @@ def main():
     # Track current EPUB file (changes after each phase)
     current_epub = str(epub_path)
     phase_output = None
+    guard = TextGuard(report, current_epub)  # a phase that changes the book text is discarded
+
+    # Structural repair (lossless)
+    if "R" in phases:
+        if args.verbose:
+            print("\nRunning R: Structural repair...")
+        phase_output = str(tmp_dir / f"{epub_path.stem}_pR.epub")
+        success = run_repair(current_epub, phase_output, report, args.lang) and guard.accept("R", phase_output)
+        if success:
+            file_tracker.register_phase_output(0, phase_output)
+            current_epub = phase_output
+            if args.verbose:
+                print(f"  Repairs: {', '.join(report.repairs) or 'none needed'}")
+        else:
+            print("Warning: Repair failed, skipping", file=sys.stderr)
+            report.validation_errors.append("Repair failed")
     
+    if args.online:
+        phase_output = str(tmp_dir / f"{epub_path.stem}_pO.epub")
+        if run_online(current_epub, phase_output, report, replace=args.online_replace):
+            file_tracker.register_phase_output(0, phase_output)
+            current_epub = phase_output
+            if args.verbose:
+                print(f"\nOnline lookup: {report.debug.get('online')}")
+
+    # Rebuild real paragraphs (only touches line-per-paragraph books; the step checks the text itself)
+    if "L" in phases:
+        phase_output = str(tmp_dir / f"{epub_path.stem}_pL.epub")
+        if run_reflow(current_epub, phase_output, report) and guard.accept("L", phase_output, rebase=True):
+            file_tracker.register_phase_output(0, phase_output)
+            current_epub = phase_output
+            if args.verbose:
+                print(f"\nReflow: {[r for r in report.repairs if r.startswith('reflow')] or 'nothing to do'}")
+        else:
+            print("Warning: reflow failed, skipping", file=sys.stderr)
+
     # Run Phase 1 if requested
     if "1" in phases:
         if args.verbose:
@@ -258,6 +474,8 @@ def main():
         
         phase_output = str(tmp_dir / f"{epub_path.stem}_p1.epub")
         success = run_phase1(current_epub, phase_output, report)
+        if success:
+            guard.accept("1", phase_output, rebase=True)  # removes boilerplate on purpose
         
         if success:
             file_tracker.register_phase_output(1, phase_output)
@@ -277,6 +495,7 @@ def main():
         # Pass NCX entries from Phase 0 if available
         ncx_entries = getattr(report, "_ncx_entries", None)
         success = run_phase2(current_epub, phase_output, report, ncx_entries)
+        success = success and guard.accept("2", phase_output)
         
         if success:
             file_tracker.register_phase_output(2, phase_output)
@@ -296,6 +515,7 @@ def main():
         
         phase_output = str(tmp_dir / f"{epub_path.stem}_p3.epub")
         success = run_phase3(current_epub, phase_output, report)
+        success = success and guard.accept("3", phase_output)
         
         if success:
             file_tracker.register_phase_output(3, phase_output)
@@ -316,8 +536,10 @@ def main():
             current_epub, 
             phase_output, 
             report,
-            keep_toc_format=args.keep_toc_format
+            keep_toc_format=args.keep_toc_format,
+            max_depth=args.toc_depth
         )
+        success = success and guard.accept("4", phase_output)
         
         if success:
             file_tracker.register_phase_output(4, phase_output)
@@ -340,7 +562,8 @@ def main():
             print("\nRunning Phase 5: Typogrify (Typography)...")
         
         phase_output = str(tmp_dir / f"{epub_path.stem}_p5.epub")
-        success = run_phase5(current_epub, phase_output, report, args.lang)
+        success = run_phase5(current_epub, phase_output, report, args.lang or "en")
+        success = success and guard.accept("5", phase_output)
         
         if success:
             file_tracker.register_phase_output(5, phase_output)
@@ -358,6 +581,7 @@ def main():
         
         phase_output = str(tmp_dir / f"{epub_path.stem}_p6.epub")
         success = run_phase6(current_epub, phase_output, report)
+        success = success and guard.accept("6", phase_output)
         
         if success:
             file_tracker.register_phase_output(6, phase_output)
@@ -368,6 +592,17 @@ def main():
             print(f"Warning: Phase 6 failed, skipping", file=sys.stderr)
             report.validation_errors.append("Phase 6 failed")
     
+    # Last repair pass: the phases above can remove anchors that links still point to
+    if "R" in phases:
+        phase_output = str(tmp_dir / f"{epub_path.stem}_pZ.epub")
+        if run_repair(current_epub, phase_output, report, args.lang) and guard.accept("R", phase_output):
+            file_tracker.register_phase_output(0, phase_output)
+            current_epub = phase_output
+            if args.verbose:
+                print(f"\nFinal repair pass done: {', '.join(report.repairs) or 'nothing to fix'}")
+        else:
+            print("Warning: final repair pass failed, skipping", file=sys.stderr)
+    
     # Run Phase 7 if requested (validation + F1 scoring)
     if "7" in phases:
         if args.verbose:
@@ -377,7 +612,10 @@ def main():
             phase7_report_path = str(reports_dir / f"{epub_path.stem}_phase7_report.json")
         else:
             phase7_report_path = None
-        success = run_phase7(current_epub, phase7_report_path, report, args.ground_truth)
+        success = run_phase7(
+            current_epub, phase7_report_path, report, args.ground_truth,
+            run_epubcheck=args.validate,
+        )
         
         if success:
             if args.verbose:
@@ -395,7 +633,6 @@ def main():
     
     # Copy current output to final output path if different
     if current_epub != output_path:
-        import shutil
         import os
         
         # Verify the source file exists before attempting copy
@@ -418,10 +655,16 @@ def main():
                     sys.exit(1)
                 print(f"Warning: No phase outputs available; using original input file", file=sys.stderr)
         
-        # Now copy the verified source file
-        shutil.copy(current_epub, output_path)
-        file_tracker.register_phase_output(99, current_epub)  # Mark current as eligible for cleanup
+        # Now copy the verified source file (in-place: keep the original as .orig first)
+        if current_epub != str(epub_path):
+            install_output(current_epub, output_path, backup=args.in_place)
+            file_tracker.register_phase_output(99, current_epub)  # Mark current as eligible for cleanup
+        elif current_epub != output_path:
+            install_output(current_epub, output_path)  # nothing ran: never register the input for cleanup
     
+    if args.debug:
+        print(f"Debug report: {write_debug_report(str(epub_path) + '.orig' if args.in_place else str(epub_path), output_path, report, Path('reports'))}")
+
     # Clean up intermediate files (unless --debug-output flag)
     deleted_count = file_tracker.finalize(output_path, tmp_dir=tmp_dir)
     
