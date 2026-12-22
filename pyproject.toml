@@ -13,18 +13,20 @@ dependencies = ["beautifulsoup4", "lxml", "chardet"]
 
 [project.optional-dependencies]
 cbz = ["Pillow"]
-tui = ["textual"]
 validate = ["epubcheck"]  # also needs Java
-all = ["Pillow", "textual", "epubcheck"]
+all = ["Pillow", "epubcheck"]
 
 [project.scripts]
 fruscio-toolkit = "main:main"
 
 [tool.setuptools]
-py-modules = ["main"]  # shortcut: the CLI lives in a top-level main.py; the TUI finds it next to the package
+py-modules = ["main"]  # shortcut: the CLI lives in a top-level main.py; the web page finds it next to the package
 
 [tool.setuptools.packages.find]
 include = ["fruscio_toolkit*"]
+
+[tool.setuptools.package-data]
+fruscio_toolkit = ["web/*"]
 
 [tool.setuptools.dynamic]
 version = { attr = "fruscio_toolkit.__version__" }

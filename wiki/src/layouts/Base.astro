@@ -1,0 +1,54 @@
+---
+import '../styles/global.css';
+import { repo, reader } from '../data/nav';
+
+const { title, description } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const full = title === 'Fruscio Toolkit' ? title : `${title} · Fruscio Toolkit`;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{full}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#f1eadb" />
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <link rel="icon" type="image/svg+xml" href={`${base}mark.svg`} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={full} />
+    <meta property="og:description" content={description} />
+    <meta name="twitter:card" content="summary" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <a class="brand" href={base}>
+        <svg class="mark" viewBox="0 0 120 120" aria-hidden="true">
+          <path d="M14 82q20 4 24 24" />
+          <path d="M14 52q48 6 54 54" />
+          <path d="M14 22q78 10 84 84" />
+        </svg>
+        Fruscio Toolkit
+      </a>
+      <nav aria-label="Elsewhere">
+        <a href={reader}>The Fruscio reader</a>
+        <a href={repo}>Source on GitHub</a>
+      </nav>
+    </header>
+    <slot />
+    <footer>
+      <p>
+        Fruscio Toolkit is released under the <a href={`${repo}/blob/master/LICENSE`}>MIT License</a>. It is made for
+        <a href={reader}>Fruscio</a>, the Android reader, and works with any EPUB or CBZ.
+      </p>
+      <p>
+        This site uses Outfit and Atkinson Hyperlegible, both under the SIL Open Font License (
+        <a href={`${base}fonts/OFL-outfit.txt`}>Outfit</a>,
+        <a href={`${base}fonts/OFL-atkinsonhyperlegible.txt`}>Atkinson</a>).
+      </p>
+    </footer>
+  </body>
+</html>

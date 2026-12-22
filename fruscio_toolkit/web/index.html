@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fruscio Toolkit</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="shelf">
+    <h1 class="brand">Fruscio Toolkit</h1>
+    <form class="jobs" aria-label="Jobs">
+      <label class="job"><input type="radio" name="job" value="epub" checked><span class="job-name">Fix books</span><span class="job-hint">EPUB</span></label>
+      <label class="job"><input type="radio" name="job" value="cbz"><span class="job-name">Shrink comics</span><span class="job-hint">CBZ</span></label>
+      <label class="job"><input type="radio" name="job" value="check"><span class="job-name">Check books</span><span class="job-hint">EPUB</span></label>
+    </form>
+    <p class="shelf-note">Runs on this computer. Files you add are deleted when you close it.</p>
+  </aside>
+
+  <main class="work">
+    <section class="intake" aria-labelledby="intake-title">
+      <h2 id="intake-title">Books</h2>
+      <div class="drop" id="drop">
+        <input type="file" id="picker" multiple hidden>
+        <button type="button" class="btn btn-quiet" id="pick">Pick files</button>
+        <span class="drop-hint" id="drop-hint">or drop them here</span>
+      </div>
+      <p class="field-error" id="add-error" role="alert" hidden></p>
+      <ul class="files" id="files" aria-label="Files to process"></ul>
+      <p class="count" id="count" hidden></p>
+
+      <form class="options" id="options" autocomplete="off">
+        <fieldset data-job="epub">
+          <legend>Options</legend>
+          <label class="field"><span class="label">Book language</span>
+            <select name="lang">
+              <option value="">Keep what the book says</option>
+              <option value="it">Italian</option>
+              <option value="en">English</option>
+            </select>
+            <span class="help">Fills the language only when the book has none.</span>
+          </label>
+          <label class="field"><span class="label">Contents levels</span>
+            <input type="number" name="depth" value="3" min="0" max="9" inputmode="numeric">
+            <span class="help">How many levels the table of contents keeps. 0 keeps all.</span>
+          </label>
+          <label class="check"><input type="checkbox" name="online" id="online"><span class="label">Fill in missing cover and details online</span>
+            <span class="help warn-help">Sends the title and author to Open Library. Matches can be wrong. Nothing the book already has is replaced.</span></label>
+          <label class="check sub"><input type="checkbox" name="online_replace" id="online-replace" disabled><span class="label">Also replace the author when it differs</span>
+            <span class="help warn-help">A wrong match overwrites a correct author.</span></label>
+          <label class="check"><input type="checkbox" name="validate"><span class="label">Check the result with epubcheck</span>
+            <span class="help">Needs Java.</span></label>
+        </fieldset>
+        <fieldset data-job="cbz" hidden>
+          <legend>Options</legend>
+          <label class="field"><span class="label">Device</span>
+            <select name="device"><option value="nexus7">Nexus 7, 800 by 1280</option></select>
+            <span class="help">Pages bigger than the screen are shrunk. Smaller pages stay as they are.</span>
+          </label>
+          <label class="check"><input type="checkbox" name="webp"><span class="label">Smaller files (WebP)</span>
+            <span class="help">About a third smaller than JPEG. Your reader must support WebP.</span></label>
+        </fieldset>
+        <fieldset data-job="check" hidden>
+          <legend>Options</legend>
+          <p class="help flat">Checking reads each book and changes nothing.</p>
+        </fieldset>
+        <div class="actions">
+          <button type="submit" class="btn btn-primary" id="go">Fix book</button>
+          <button type="button" class="btn btn-quiet" id="stop" hidden>Stop</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="cards" aria-labelledby="cards-title">
+      <p class="sr" id="status" role="status"></p>
+      <h2 id="cards-title">Repair cards</h2>
+      <article class="repair ghost" id="empty">
+        <header class="repair-head"><h3 class="repair-name">Book name</h3><span class="repair-time">&mdash;</span></header>
+        <table class="condition"><thead><tr><th>Condition</th><th>Before</th><th>After</th></tr></thead>
+          <tbody><tr><th scope="row">Problems found</th><td>&mdash;</td><td>&mdash;</td></tr><tr><th scope="row">Contents entries</th><td>&mdash;</td><td>&mdash;</td></tr></tbody></table>
+        <ul class="ghost-steps" aria-hidden="true"><li></li><li></li><li></li><li></li></ul>
+        <p class="slot">No book yet. Pick one to start.</p>
+      </article>
+      <div id="results"></div>
+      <div class="all" id="all" hidden><a class="btn btn-quiet" id="all-link" href="#">Download all</a></div>
+    </section>
+  </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
