@@ -2,7 +2,7 @@
 Local web page (`--serve`): upload books, run the CLI on each, download the results.
 
 Python standard library only. It listens on 127.0.0.1 behind a random token, keeps uploads and results in a
-temp folder removed at exit, and runs main.py as a subprocess per book (like the TUI), so it cannot drift from
+temp folder removed at exit, and runs main.py as a subprocess per book, so it cannot drift from
 the CLI. The "check" job calls the audit directly.
 """
 
@@ -22,8 +22,8 @@ from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
 
 from .audit import audit_file
-from .tui import MAIN, build_args
 
+MAIN = Path(__file__).resolve().parent.parent / "main.py"
 STATIC = Path(__file__).resolve().parent / "web"
 MAX_FILES = 50
 MIME = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -133,9 +133,19 @@ class Run:
         out_dir.mkdir(parents=True, exist_ok=True)
         target = out_dir / f"{Path(f['name']).stem}_clean.epub"
         o = self.options
-        args = build_args("epub", {"path": f["src"], "out": str(target), "lang": o.get("lang"), "depth": o.get("depth", "3"),
-                                   "online": o.get("online"), "online_replace": o.get("online_replace"),
-                                   "validate": o.get("validate"), "debug": True}) + ["-v"]
+        args = [f["src"], "--output", str(target), "--debug", "-v"]
+        if o.get("lang"):
+            args += ["--lang", o["lang"]]
+        depth = str(o.get("depth", "3")).strip()
+        if not depth.isdigit():
+            raise ValueError("Contents levels must be a number (0 keeps all)")
+        args += ["--toc-depth", depth]
+        if o.get("online_replace"):
+            args.append("--online-replace")  # implies --online
+        elif o.get("online"):
+            args.append("--online")
+        if o.get("validate"):
+            args.append("--validate")
         info = {}
         for line in self.execute(f, args):
             if m := re.match(r"Running Phase (\d)", line):
@@ -167,7 +177,7 @@ class Run:
         o = self.options
         webp = bool(o.get("webp"))
         target = out_dir / f"{Path(f['name']).stem}_{o.get('device') or 'nexus7'}{'_webp' if webp else ''}.cbz"
-        args = build_args("cbz", {"path": f["src"], "out": str(target), "device": o.get("device"), "webp": webp})
+        args = ["--cbz", f["src"], "--output", str(target), "--device", o.get("device") or "nexus7"] + (["--webp"] if webp else [])
         self.step(f, "pages", "Resize and re-encode the pages")
         for line in self.execute(f, args):
             if m := re.search(r"(\d+) pages, (\d+) resized, ([\d.]+) MB -> ([\d.]+) MB", line):

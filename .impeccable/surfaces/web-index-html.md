@@ -7,7 +7,7 @@ related_targets: []
 
 # Surface brief: Fruscio Toolkit web UI
 
-Mode: Operate. Surface: `fruscio-toolkit --serve`, a local page for readers of the Nosferatu reader. English UI.
+Mode: Operate. Surface: `fruscio-toolkit --serve`, a local page for people with badly made EPUBs and heavy comics (many use the Fruscio reader). English UI.
 
 ## Job and audience
 A reader with a badly made EPUB or a heavy CBZ wants it fixed on their PC without a terminal. Four jobs: fix a book, shrink a comic, check a folder, fix a folder. One clear result per run, with the truth about what changed.

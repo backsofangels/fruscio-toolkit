@@ -80,29 +80,18 @@ def optimize_cbz(src: str, dst: str, device: str = "nexus7", webp: bool = False)
     return result
 
 
-def optimize_path(src: Path, output: Path | None, device: str, skip_existing: bool = False, webp: bool = False) -> list[tuple[str, CbzResult | str]]:
-    """A .cbz file or a folder of them. Returns (name, result or error text) per book. Never writes over an input."""
+def optimize_path(src: Path, output: Path | None, device: str, webp: bool = False) -> list[tuple[str, CbzResult | str]]:
+    """One .cbz file. Returns [(name, result or error text)]. Never writes over the input."""
     src = Path(src)
-    if src.is_dir():
-        out_dir = Path(output) if output else src.with_name(src.name + "_optimized")
-        books = [(p, out_dir / p.relative_to(src)) for p in sorted(src.rglob("*.cbz"))]
-    else:
-        books = [(src, Path(output) if output else Path(f"{src.stem}_{device}{'_webp' if webp else ''}.cbz"))]
-    rows = []
-    for book, target in books:
-        if target.resolve() == book.resolve():
-            rows.append((book.name, "output is the input: refused"))
-            continue
-        if skip_existing and target.exists() and target.stat().st_mtime >= book.stat().st_mtime:
-            rows.append((book.name, "skipped: already done"))
-            continue
-        target.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            rows.append((book.name, optimize_cbz(str(book), str(target), device, webp)))
-        except (BadZipFile, OSError) as e:
-            target.unlink(missing_ok=True)
-            rows.append((book.name, f"failed: {e}"))
-    return rows
+    target = Path(output) if output else Path(f"{src.stem}_{device}{'_webp' if webp else ''}.cbz")
+    if target.resolve() == src.resolve():
+        return [(src.name, "output is the input: refused")]
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        return [(src.name, optimize_cbz(str(src), str(target), device, webp))]
+    except (BadZipFile, OSError) as e:
+        target.unlink(missing_ok=True)
+        return [(src.name, f"failed: {e}")]
 
 
 def print_cbz(rows: list) -> None:

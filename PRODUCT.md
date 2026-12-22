@@ -12,7 +12,7 @@ Plain HTML/CSS/JS served by a Python standard-library server (`fruscio-toolkit -
 
 ## Users
 
-Readers of the Nosferatu reader (Android) who have badly made EPUBs or heavy CBZ comics and want them fixed on their own computer without a terminal. They arrive with a file or a folder, want one clear result, and leave. Not a public service: it runs locally.
+People who read EPUBs and CBZ comics (many on the Fruscio reader, Android) and have badly made EPUBs or heavy comics to fix on their own computer. The page is the only interface; there is no terminal workflow. They arrive with a file or a folder, want one clear result, and leave. Not a public service: it runs locally.
 
 ## Product Purpose
 
@@ -36,7 +36,7 @@ Runs on the user's PC next to the CLI (same code, same flags). The web page uplo
 
 ## Brand Commitments
 
-Name: Fruscio Toolkit. The reader keeps its name, Nosferatu. No logo or brand assets exist yet.
+Name: Fruscio Toolkit. The reader it was made for is called Fruscio. No logo or brand assets exist yet.
 
 ## Evidence on Hand
 

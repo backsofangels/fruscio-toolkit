@@ -82,7 +82,8 @@ async function start(e) {
     const r = await fetch("api/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ job: state.job, files: ids, options: options() }) });
     const body = await r.json();
     if (!r.ok) throw new Error(body.error || "Could not start.");
-    state.run = body.id; poll();
+    state.run = body.id; state.files = []; renderFiles();  // uploaded and running: the list starts empty for the next run
+    poll();
   } catch (err) { showError(err.message); finish(); }
 }
 

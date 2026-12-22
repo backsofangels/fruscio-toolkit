@@ -95,7 +95,7 @@ class TestCbz(unittest.TestCase):
         self.assertLessEqual((w, h), (1280, 800))
         self.assertGreater(w, 800)
 
-    def test_cli_single_file_and_folder_never_overwrite_the_input(self):
+    def test_cli_single_file_never_overwrites_the_input(self):
         src = self.cbz("book.cbz")
         before = src.read_bytes()
         run = lambda *a: subprocess.run([sys.executable, MAIN, *a], cwd=self.tmp, capture_output=True, text=True, encoding="utf-8")
@@ -105,10 +105,6 @@ class TestCbz(unittest.TestCase):
         self.assertEqual(src.read_bytes(), before)
         self.assertEqual(run("--cbz", "book.cbz", "--output", "book.cbz").returncode, 1)
         self.assertEqual(src.read_bytes(), before)
-        (self.tmp / "lib").mkdir()
-        (self.tmp / "lib" / "x.cbz").write_bytes(before)
-        self.assertEqual(run("--cbz", "lib").returncode, 0)
-        self.assertTrue((self.tmp / "lib_optimized" / "x.cbz").exists())
 
     def test_cli_unknown_device_is_an_error(self):
         src = self.cbz("book.cbz")

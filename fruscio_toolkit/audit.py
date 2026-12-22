@@ -4,7 +4,6 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from .conformance import Book, check_epub
-from .core.utils import write_csv
 from .pipeline.phase0 import run_phase0
 from .reflow import reflow_document
 
@@ -86,34 +85,3 @@ def audit_file(epub: Path, input_dir: Path) -> AuditRow:
     row.level = _level(epub, toc_ok)
     row.score, row.severity = score, _severity(score)
     return row
-
-
-def audit_dir(input_dir: Path) -> list[AuditRow]:
-    """Audit every EPUB under input_dir. Worst first, then by name."""
-    input_dir = Path(input_dir)
-    if not input_dir.is_dir():
-        raise ValueError(f"Input directory not found: {input_dir}")
-    rows = [audit_file(epub, input_dir) for epub in sorted(input_dir.rglob("*.epub"))]
-    return sorted(rows, key=lambda r: (-r.score, r.file))
-
-
-def print_audit(rows: list[AuditRow]) -> None:
-    if not rows:
-        print("No EPUB files found")
-        return
-    width = min(max(len(r.file) for r in rows), 50)
-    print(f"{'FILE':<{width}}  {'SEVERITY':<8}  {'LVL':>3}  {'QUALITY':<12}  {'SPINE':>5}  {'TOC':>4}  {'HEAD':>4}")
-    for r in rows:
-        name = r.file if len(r.file) <= width else "..." + r.file[-(width - 3):]
-        print(f"{name:<{width}}  {r.severity:<8}  {r.level:>3}  {r.markup_quality:<12}  "
-              f"{r.spine_items:>5}  {r.original_toc_entries:>4}  {r.semantic_headings:>4}")
-        if r.errors:
-            print(f"  ! {r.errors}")
-    counts = {}
-    for r in rows:
-        counts[r.severity] = counts.get(r.severity, 0) + 1
-    print("\n" + ", ".join(f"{n} {sev}" for sev, n in counts.items()))
-
-
-def save_audit_csv(rows: list[AuditRow], path: str) -> None:
-    write_csv(path, list(AuditRow.__dataclass_fields__), [asdict(r) for r in rows])
