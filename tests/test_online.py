@@ -7,10 +7,10 @@ import unittest
 from pathlib import Path
 from zipfile import ZipFile
 
-from nosferatu_fixer.conformance import check_epub
-from nosferatu_fixer.core import PipelineReport
-from nosferatu_fixer.online import enrich_epub, find, run_online
-from nosferatu_fixer.tui import build_args
+from fruscio_toolkit.conformance import check_epub
+from fruscio_toolkit.core import PipelineReport
+from fruscio_toolkit.online import enrich_epub, find, run_online
+from fruscio_toolkit.tui import build_args
 from tests.builders import build_epub, page
 
 JPEG = b"\xff\xd8\xff\xe0" + b"x" * 2000

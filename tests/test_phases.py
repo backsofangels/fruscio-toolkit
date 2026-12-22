@@ -7,16 +7,16 @@ import unittest
 from pathlib import Path
 from zipfile import ZipFile
 
-from nosferatu_fixer.conformance import check_epub, visible_text
-from nosferatu_fixer.core import PipelineReport
-from nosferatu_fixer.pipeline.phase0 import Phase0Analyzer
-from nosferatu_fixer.pipeline.phase1 import run_phase1
-from nosferatu_fixer.pipeline.phase2 import run_phase2
-from nosferatu_fixer.pipeline.phase3 import run_phase3
-from nosferatu_fixer.pipeline.phase4 import run_phase4
-from nosferatu_fixer.pipeline.phase5 import run_phase5
-from nosferatu_fixer.pipeline.phase6 import run_phase6
-from nosferatu_fixer.pipeline.phase7 import run_phase7
+from fruscio_toolkit.conformance import check_epub, visible_text
+from fruscio_toolkit.core import PipelineReport
+from fruscio_toolkit.pipeline.phase0 import Phase0Analyzer
+from fruscio_toolkit.pipeline.phase1 import run_phase1
+from fruscio_toolkit.pipeline.phase2 import run_phase2
+from fruscio_toolkit.pipeline.phase3 import run_phase3
+from fruscio_toolkit.pipeline.phase4 import run_phase4
+from fruscio_toolkit.pipeline.phase5 import run_phase5
+from fruscio_toolkit.pipeline.phase6 import run_phase6
+from fruscio_toolkit.pipeline.phase7 import run_phase7
 from tests.builders import build_epub, epub_problems, numbered_points, page, toc_hrefs
 
 H_BOOK = {

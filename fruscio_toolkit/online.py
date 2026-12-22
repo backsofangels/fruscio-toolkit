@@ -20,7 +20,7 @@ from .conformance import DC_NS, Book, _local, _text
 
 SEARCH = "https://openlibrary.org/search.json"
 COVER = "https://covers.openlibrary.org/b/id/{}-L.jpg"
-USER_AGENT = "nosferatu-fixer (book metadata lookup)"
+USER_AGENT = "fruscio-toolkit (book metadata lookup)"
 LANGS = {"ita": "it", "eng": "en", "fra": "fr", "fre": "fr", "deu": "de", "ger": "de", "spa": "es", "por": "pt"}
 FIELDS = "title,author_name,language,publisher,cover_i"
 

@@ -261,7 +261,7 @@ class BatchProcessor:
             failed = []
             
             # Per-book temp dir: no stem collisions between subfolders, always cleaned
-            with tempfile.TemporaryDirectory(prefix="nosferatu_") as tmp_dir:
+            with tempfile.TemporaryDirectory(prefix="fruscio_") as tmp_dir:
                 current_epub = str(input_epub)
                 guard = TextGuard(report, current_epub)
                 for n, run in steps.items():

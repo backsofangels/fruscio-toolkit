@@ -5,15 +5,15 @@ import unittest
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
-from nosferatu_fixer.batch_processor import BatchProcessor
-from nosferatu_fixer.core import PipelineReport
-from nosferatu_fixer.core.epub_utils import EPUBRepackager
-from nosferatu_fixer.pipeline.phase0 import Phase0Analyzer
-from nosferatu_fixer.pipeline.phase1 import Phase1Cleaner
-from nosferatu_fixer.pipeline.phase4 import run_phase4
-from nosferatu_fixer.pipeline.phase5 import run_phase5
-from nosferatu_fixer.pipeline.phase6 import Phase6CSSRewriter, run_phase6
-from nosferatu_fixer.pipeline.phase7 import _ncx_to_entries
+from fruscio_toolkit.batch_processor import BatchProcessor
+from fruscio_toolkit.core import PipelineReport
+from fruscio_toolkit.core.epub_utils import EPUBRepackager
+from fruscio_toolkit.pipeline.phase0 import Phase0Analyzer
+from fruscio_toolkit.pipeline.phase1 import Phase1Cleaner
+from fruscio_toolkit.pipeline.phase4 import run_phase4
+from fruscio_toolkit.pipeline.phase5 import run_phase5
+from fruscio_toolkit.pipeline.phase6 import Phase6CSSRewriter, run_phase6
+from fruscio_toolkit.pipeline.phase7 import _ncx_to_entries
 
 CONTAINER = (
     '<?xml version="1.0"?><container version="1.0" '

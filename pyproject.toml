@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "nosferatu-fixer"
+name = "fruscio-toolkit"
 dynamic = ["version"]
 description = "Command-line companion for the Nosferatu reader: fixes badly made EPUBs and optimizes CBZ for a device"
 readme = "README.md"
@@ -18,13 +18,13 @@ validate = ["epubcheck"]  # also needs Java
 all = ["Pillow", "textual", "epubcheck"]
 
 [project.scripts]
-nosferatu-fixer = "main:main"
+fruscio-toolkit = "main:main"
 
 [tool.setuptools]
 py-modules = ["main"]  # shortcut: the CLI lives in a top-level main.py; the TUI finds it next to the package
 
 [tool.setuptools.packages.find]
-include = ["nosferatu_fixer*"]
+include = ["fruscio_toolkit*"]
 
 [tool.setuptools.dynamic]
-version = { attr = "nosferatu_fixer.__version__" }
+version = { attr = "fruscio_toolkit.__version__" }

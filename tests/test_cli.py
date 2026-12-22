@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
-from nosferatu_fixer.conformance import check_epub
+from fruscio_toolkit.conformance import check_epub
 from tests.builders import build_epub, epub_problems, numbered_points, page, toc_hrefs
 
 MAIN = str(Path(__file__).resolve().parent.parent / "main.py")
@@ -275,7 +275,7 @@ class TestBatchAndAudit(CliCase):
         self.assertEqual(rows[0]["file"], "worst.epub")
 
     def level(self, name, chapters, **kw) -> str:
-        from nosferatu_fixer.audit import audit_file
+        from fruscio_toolkit.audit import audit_file
         build_epub(self.work / name, chapters, **kw)
         return audit_file(self.work / name, self.work).level
 

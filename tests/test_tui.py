@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from nosferatu_fixer.tui import build_args
+from fruscio_toolkit.tui import build_args
 
 try:
     import textual  # noqa: F401
@@ -34,7 +34,7 @@ class TestBuildArgs(unittest.TestCase):
 @unittest.skipUnless(textual, "textual is not installed")
 class TestApp(unittest.IsolatedAsyncioTestCase):
     async def test_run_without_a_path_says_so(self):
-        from nosferatu_fixer.tui import make_app
+        from fruscio_toolkit.tui import make_app
         app = make_app()
         async with app.run_test() as pilot:
             await pilot.click("#run")
@@ -42,7 +42,7 @@ class TestApp(unittest.IsolatedAsyncioTestCase):
             self.assertIn("Choose a file or folder", "\n".join(line.text for line in app.query_one("#log").lines))
 
     async def test_f5_runs_the_cli_and_shows_its_output(self):
-        from nosferatu_fixer.tui import make_app
+        from fruscio_toolkit.tui import make_app
         from tests.builders import build_epub, page
         with tempfile.TemporaryDirectory() as d:
             build_epub(Path(d) / "a.epub", {"c.xhtml": page("<p>x</p>")})

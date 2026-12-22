@@ -8,11 +8,11 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
-from nosferatu_fixer.audit import audit_dir, save_audit_csv
-from nosferatu_fixer.batch_processor import BatchProcessor
-from nosferatu_fixer.core import PipelineReport
-from nosferatu_fixer.core.epub_utils import install_output
-from nosferatu_fixer.pipeline.phase4 import run_phase4
+from fruscio_toolkit.audit import audit_dir, save_audit_csv
+from fruscio_toolkit.batch_processor import BatchProcessor
+from fruscio_toolkit.core import PipelineReport
+from fruscio_toolkit.core.epub_utils import install_output
+from fruscio_toolkit.pipeline.phase4 import run_phase4
 from tests.test_fixes import CONTAINER, make_epub
 
 NO_HEADINGS = (

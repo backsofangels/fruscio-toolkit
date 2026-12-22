@@ -1,6 +1,6 @@
 name: Release
 
-# Push a tag like v0.1.0 (it must equal nosferatu_fixer.__version__): tests run, then the wheel and the
+# Push a tag like v0.1.0 (it must equal fruscio_toolkit.__version__): tests run, then the wheel and the
 # source archive are attached to a GitHub Release with generated notes.
 on:
   push:
@@ -24,7 +24,7 @@ jobs:
 
       - name: Tag matches the package version
         run: |
-          version=$(python -c "import nosferatu_fixer; print(nosferatu_fixer.__version__)")
+          version=$(python -c "import fruscio_toolkit; print(fruscio_toolkit.__version__)")
           if [ "v$version" != "$GITHUB_REF_NAME" ]; then
             echo "tag $GITHUB_REF_NAME does not match version $version"
             exit 1

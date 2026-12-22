@@ -23,16 +23,16 @@ import sys
 from zipfile import is_zipfile
 from pathlib import Path
 
-from nosferatu_fixer.debug_report import write_debug_report
-from nosferatu_fixer.online import run_online
-from nosferatu_fixer.reflow import run_reflow
-from nosferatu_fixer.conformance import TextGuard, check_epub, print_problems, run_repair
-from nosferatu_fixer.audit import audit_dir, print_audit, save_audit_csv
-from nosferatu_fixer.core import PipelineReport
-from nosferatu_fixer.core.epub_utils import install_output
-from nosferatu_fixer.core.file_manager import PipelineFileTracker
-from nosferatu_fixer.batch_processor import BatchProcessor
-from nosferatu_fixer.pipeline import (
+from fruscio_toolkit.debug_report import write_debug_report
+from fruscio_toolkit.online import run_online
+from fruscio_toolkit.reflow import run_reflow
+from fruscio_toolkit.conformance import TextGuard, check_epub, print_problems, run_repair
+from fruscio_toolkit.audit import audit_dir, print_audit, save_audit_csv
+from fruscio_toolkit.core import PipelineReport
+from fruscio_toolkit.core.epub_utils import install_output
+from fruscio_toolkit.core.file_manager import PipelineFileTracker
+from fruscio_toolkit.batch_processor import BatchProcessor
+from fruscio_toolkit.pipeline import (
     run_phase0, run_phase1, run_phase2, run_phase3, run_phase4, run_phase5,
     run_phase6, run_phase7
 )
@@ -44,7 +44,7 @@ def main():
     sys.stderr.reconfigure(errors="replace")
 
     parser = argparse.ArgumentParser(
-        prog="nosferatu-fixer",
+        prog="fruscio-toolkit",
         description="Transform wild EPUB (Gutenberg/Calibre) into clean Standard Ebooks EPUB"
     )
     
@@ -245,13 +245,13 @@ def main():
         sys.exit(1)
 
     if args.tui:
-        from nosferatu_fixer.tui import run_tui
+        from fruscio_toolkit.tui import run_tui
         run_tui()
         sys.exit(0)
 
     # ========== CBZ MODE ==========
     if args.cbz:
-        from nosferatu_fixer.cbz import DEVICES, optimize_path, print_cbz
+        from fruscio_toolkit.cbz import DEVICES, optimize_path, print_cbz
         if args.device not in DEVICES:
             print(f"Error: unknown device {args.device!r} (known: {', '.join(DEVICES)})", file=sys.stderr)
             sys.exit(1)

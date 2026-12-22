@@ -50,7 +50,7 @@ def make_app():
     from textual.widgets import Button, Checkbox, Footer, Header, Input, Label, RichLog, Select, TabbedContent, TabPane
 
     class FixerApp(App):
-        TITLE = "Nosferatu fixer"
+        TITLE = "Fruscio toolkit"
         BINDINGS = [("f5", "run", "Run"), ("escape", "cancel", "Cancel"), ("ctrl+q", "quit", "Quit")]
         # compact on purpose: it must fit a 80x24 terminal
         CSS = """

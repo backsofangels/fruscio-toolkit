@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from zipfile import ZipFile
 
-from nosferatu_fixer.reflow import reflow_document, reflow_epub
+from fruscio_toolkit.reflow import reflow_document, reflow_epub
 from tests.builders import build_epub, epub_problems, page
 
 WORDS = "la nascita del piccolo conte fu accolta con grandi celebrazioni e le campane suonarono per ore".split()

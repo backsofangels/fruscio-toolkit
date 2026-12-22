@@ -6,8 +6,8 @@ import unittest
 from pathlib import Path
 from zipfile import ZipFile
 
-from nosferatu_fixer.core import PipelineReport
-from nosferatu_fixer.pipeline.phase4 import run_phase4
+from fruscio_toolkit.core import PipelineReport
+from fruscio_toolkit.pipeline.phase4 import run_phase4
 from tests.builders import build_epub, numbered_points, page
 
 

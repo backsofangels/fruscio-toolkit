@@ -39,7 +39,7 @@ class TestCbz(unittest.TestCase):
         return path
 
     def run_opt(self, src, **kw):
-        from nosferatu_fixer.cbz import optimize_cbz
+        from fruscio_toolkit.cbz import optimize_cbz
         dst = self.tmp / "out.cbz"
         return optimize_cbz(str(src), str(dst), **kw), dst
 

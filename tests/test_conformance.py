@@ -7,11 +7,11 @@ from pathlib import Path
 from unittest import mock
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
-from nosferatu_fixer import conformance
-from nosferatu_fixer.conformance import (
+from fruscio_toolkit import conformance
+from fruscio_toolkit.conformance import (
     Book, TextGuard, check_epub, fingerprint, repair_epub, run_repair, visible_text,
 )
-from nosferatu_fixer.core import PipelineReport
+from fruscio_toolkit.core import PipelineReport
 from tests.builders import build_epub, epub_problems, numbered_points, page
 
 BOOK = {

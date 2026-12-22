@@ -6,8 +6,8 @@ import unittest
 from pathlib import Path
 from zipfile import ZipFile
 
-from nosferatu_fixer.core.file_manager import FileManager, PipelineFileTracker
-from nosferatu_fixer.core.utils import (
+from fruscio_toolkit.core.file_manager import FileManager, PipelineFileTracker
+from fruscio_toolkit.core.utils import (
     build_zip_key,
     parse_ncx_entries,
     parse_ncx_entries_with_depth,
