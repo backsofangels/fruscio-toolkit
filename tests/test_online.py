@@ -10,7 +10,6 @@ from zipfile import ZipFile
 from fruscio_toolkit.conformance import check_epub
 from fruscio_toolkit.core import PipelineReport
 from fruscio_toolkit.online import enrich_epub, find, run_online
-from fruscio_toolkit.tui import build_args
 from tests.builders import build_epub, page
 
 JPEG = b"\xff\xd8\xff\xe0" + b"x" * 2000
@@ -138,11 +137,6 @@ class TestOnline(unittest.TestCase):
         doc = find("Tutti i romanzi e i racconti. Ediz. integrale", "Lovecraft", get)
         self.assertEqual(doc["title"], "Tutti i romanzi e i racconti")
         self.assertEqual(len(asked), 3)  # title+author, title, short title+author
-
-    def test_the_tui_builds_the_online_flag(self):
-        self.assertIn("--online", build_args("epub", {"path": "a.epub", "online": True}))
-        self.assertNotIn("--online", build_args("epub", {"path": "a.epub"}))
-        self.assertIn("--online-replace", build_args("epub", {"path": "a.epub", "online": True, "online_replace": True}))
 
 
 if __name__ == "__main__":

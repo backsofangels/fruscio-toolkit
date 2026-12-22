@@ -1,0 +1,104 @@
+---
+import Base from '../layouts/Base.astro';
+import { repo, reader, pages } from '../data/nav';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const description =
+  'A free local web page that brings badly made EPUBs to EPUB 3 and shrink CBZ comics for a device. Made with the Fruscio reader in mind.';
+
+const ways = [
+  ['Fix books', 'Repairs the structure of EPUBs, rebuilds the table of contents and upgrades them to EPUB 3. Up to 50 books at a time.'],
+  ['Shrink comics', 'Resizes the pages of CBZ files to a device screen and saves them again as JPEG or WebP.'],
+  ['Check books', 'Lists what is wrong with each EPUB and how far it is from ready. Changes nothing.'],
+];
+
+const steps = [
+  'It looks at the book and lists what is wrong with its structure.',
+  'It repairs what it can without touching the text, and upgrades the package to EPUB 3.',
+  'It rebuilds the table of contents, so the reader shows real chapter names.',
+  'It compares the text before and after every step. A step that changed a letter or a digit is thrown away.',
+];
+---
+
+<Base title="Fruscio Toolkit" description={description}>
+  <main id="main">
+    <section class="hero">
+      <div class="hero-text">
+        <h1>Fix the books that will not behave.</h1>
+        <p class="lede">
+          Fruscio Toolkit repairs EPUBs from Project Gutenberg, Calibre or PDF conversion and shrinks heavy CBZ comics.
+          It opens as a page in your browser, runs on your computer and is free and open source.
+        </p>
+        <p class="actions">
+          <a class="button" href={`${base}install/`}>Install it</a>
+          <a href={`${base}web-page/`}>Use the web page</a>
+        </p>
+        <p class="fine">Alpha release. Needs Python 3.10 or newer. It was made for the <a href={reader}>Fruscio reader</a> and works on its own: the books it writes are standard EPUB 3.</p>
+      </div>
+      <figure class="shot-frame">
+        <img
+          src={`${base}shots/web-page.webp`}
+          alt="The Fruscio Toolkit web page after fixing two books. Each book has a card with the problems found before and after, the steps with their times, a Done stamp and a download button."
+          width="1211"
+          height="908"
+        />
+        <figcaption class="fine">The web page, after fixing two books. The original files are never changed.</figcaption>
+      </figure>
+    </section>
+
+    <section class="controls ways">
+      <h2>Three jobs</h2>
+      <p class="intro">Pick one on the left of the page, add your files and run.</p>
+      <dl>
+        {
+          ways.map(([term, detail]) => (
+            <div>
+              <dt>{term}</dt>
+              <dd>{detail}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </section>
+
+    <section class="hardware">
+      <h2>It keeps your text</h2>
+      <div class="cols">
+        <p>
+          After every step the toolkit compares the letters and digits of the book with the step before. If a step
+          changed any of them, its result is discarded and the report says so.
+        </p>
+        <p>
+          It only works with what the file contains. It does not rebuild italics, dialogue or notes that the file lost,
+          and it does not read PDFs.
+        </p>
+      </div>
+    </section>
+
+    <section class="install">
+      <h2>What happens to a book</h2>
+      <ol>
+        {steps.map((s) => <li>{s}</li>)}
+      </ol>
+      <p>
+        Read <a href={`${base}fix-epub/`}>Fix an EPUB</a> for the steps, or <a href={`${base}how-it-works/`}>How it works in depth</a> for the details.
+      </p>
+    </section>
+
+    <section class="limits">
+      <h2>Where to go next</h2>
+      <ul>
+        {pages.map((p) => <li><a href={`${base}${p.path}/`}>{p.title}</a></li>)}
+      </ul>
+      <p>
+        Found a problem? <a href={`${repo}/issues`}>Open an issue on GitHub</a>.
+      </p>
+    </section>
+
+    <section class="close">
+      <h2>Try it on a book</h2>
+      <a class="button" href={`${base}install/`}>Install Fruscio Toolkit</a>
+      <p>Free, from GitHub.</p>
+    </section>
+  </main>
+</Base>

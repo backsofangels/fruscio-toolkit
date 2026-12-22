@@ -1,0 +1,563 @@
+@font-face {
+  font-family: 'Outfit';
+  font-weight: 700;
+  font-display: swap;
+  src: url('../assets/fonts/outfit-700-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  font-display: swap;
+  src: url('../assets/fonts/AtkinsonHyperlegible-Regular.ttf') format('truetype');
+}
+
+/* Colours come from the app icon and banner; white/cream/dark are the app's three backgrounds. */
+:root {
+  --ink: #1f2833;
+  --orange: #d9713e;
+  --paper: #f1eadb;
+  --white: #fff;
+  --pad: clamp(1.25rem, 5vw, 5rem);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 1.125rem/1.6 'Atkinson Hyperlegible', system-ui, sans-serif;
+}
+
+h1,
+h2,
+.brand {
+  font-family: 'Outfit', system-ui, sans-serif;
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+h1,
+h2 {
+  margin: 0 0 1.5rem;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(2.75rem, 6.4vw, 5.5rem);
+}
+
+h2 {
+  font-size: clamp(2rem, 4vw, 3.25rem);
+}
+
+p,
+li,
+dd {
+  max-width: 62ch;
+  text-wrap: pretty;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+
+a:hover {
+  text-decoration-thickness: 3px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: var(--orange);
+  color: var(--ink);
+}
+
+code {
+  font-size: 0.95em;
+  overflow-wrap: anywhere;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+.skip {
+  position: absolute;
+  left: -999px;
+}
+
+.skip:focus {
+  left: 1rem;
+  top: 1rem;
+  z-index: 2;
+  background: var(--white);
+  padding: 0.5rem 1rem;
+}
+
+.top,
+section,
+footer {
+  padding-inline: max(var(--pad), (100% - 75rem) / 2);
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding-block: 1.25rem;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.6rem;
+  text-decoration: none;
+}
+
+.top nav a {
+  display: inline-block;
+  padding-block: 0.6rem;
+}
+
+section {
+  padding-block: clamp(4rem, 9vw, 7.5rem);
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(2.5rem, 6vw, 6rem);
+  padding-block: clamp(2rem, 5vw, 4rem) clamp(4rem, 8vw, 6rem);
+}
+
+.lede {
+  font-size: clamp(1.2rem, 1.8vw, 1.45rem);
+  line-height: 1.5;
+  max-width: 38ch;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 2rem;
+  margin-block: 2rem 1rem;
+}
+
+.button {
+  display: inline-block;
+  background: var(--ink);
+  color: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 0.4rem;
+  padding: 0.85rem 1.6rem;
+  font-size: 1.2rem;
+  text-decoration: none;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+
+.button:hover {
+  background: var(--orange);
+  color: var(--ink);
+}
+
+.fine {
+  font-size: 0.95rem;
+  max-width: 48ch;
+}
+
+/* fields */
+.hardware {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.hardware h2 {
+  font-size: clamp(2.4rem, 6vw, 4.75rem);
+  max-width: 14ch;
+}
+
+.cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  column-gap: 4rem;
+}
+
+.controls {
+  background: var(--white);
+}
+
+.intro {
+  margin: 0 0 2.5rem;
+}
+
+dl {
+  margin: 0;
+  border-top: 2px solid var(--ink);
+}
+
+dl div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 0.25rem 2rem;
+  padding-block: 1.1rem;
+  border-bottom: 1px solid rgb(31 40 51 / 0.3);
+}
+
+dt {
+  font-family: 'Outfit', system-ui, sans-serif;
+  font-size: 1.35rem;
+  line-height: 1.3;
+}
+
+dd {
+  margin: 0;
+}
+
+.install ol {
+  list-style: none;
+  counter-reset: step;
+  margin: 0;
+  padding: 0;
+}
+
+.install li {
+  counter-increment: step;
+  position: relative;
+  padding-left: 4rem;
+  min-height: 2.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.install li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: -0.4rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: 'Outfit', system-ui, sans-serif;
+}
+
+.limits {
+  background: var(--white);
+}
+
+.limits ul {
+  padding-left: 1.2rem;
+}
+
+.limits li {
+  margin-bottom: 0.75rem;
+}
+
+.limits li::marker {
+  color: var(--orange);
+}
+
+.close {
+  background: var(--orange);
+  text-align: center;
+}
+
+.close p {
+  margin-inline: auto;
+}
+
+.close .button:hover {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.close :focus-visible {
+  outline-color: var(--ink);
+}
+
+footer {
+  background: var(--ink);
+  color: var(--paper);
+  padding-block: 2.5rem;
+  font-size: 0.95rem;
+}
+
+
+/* toolkit */
+.mark {
+  width: 2rem;
+  height: 2rem;
+  fill: none;
+  stroke: var(--orange);
+  stroke-width: 9;
+  stroke-linecap: round;
+  background: var(--ink);
+  border-radius: 0.5rem;
+  padding: 0.3rem;
+}
+
+.top nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.75rem;
+}
+
+.shot-frame {
+  margin: 0;
+  justify-self: center;
+  width: 100%;
+}
+
+.shot-frame img {
+  display: block;
+  border: 2px solid var(--ink);
+  border-radius: 0.6rem;
+  background: var(--white);
+}
+
+.shot-frame figcaption {
+  margin-top: 0.9rem;
+}
+
+code {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+
+:not(pre) > code {
+  background: rgb(31 40 51 / 0.08);
+  padding: 0.05em 0.3em;
+  border-radius: 0.25rem;
+}
+
+pre {
+  margin: 1.5rem 0;
+  padding: 1rem 1.25rem;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 0.5rem;
+  overflow-x: auto;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+pre code {
+  overflow-wrap: normal;
+  font-size: inherit;
+}
+
+pre:focus-visible {
+  outline-offset: 0;
+}
+
+.doc {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: clamp(2rem, 5vw, 5rem);
+  align-items: start;
+  padding: 1rem max(var(--pad), (100% - 75rem) / 2) 5rem;
+}
+
+.side {
+  position: sticky;
+  top: 1rem;
+}
+
+.side summary {
+  font-family: 'Outfit', system-ui, sans-serif;
+  font-size: 1.35rem;
+  cursor: pointer;
+  padding-block: 0.4rem;
+}
+
+.side ul {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  border-top: 2px solid var(--ink);
+}
+
+.side li {
+  max-width: none;
+}
+
+.side a {
+  display: block;
+  padding: 0.6rem 0.25rem;
+  border-bottom: 1px solid rgb(31 40 51 / 0.3);
+  text-decoration: none;
+}
+
+.side a:hover {
+  background: rgb(31 40 51 / 0.07);
+}
+
+.side a[aria-current='page'] {
+  background: var(--ink);
+  color: var(--paper);
+  padding-inline: 0.75rem;
+}
+
+.article {
+  min-width: 0;
+  max-width: 46rem;
+}
+
+.article h1 {
+  font-size: clamp(2.5rem, 5vw, 3.75rem);
+  margin-bottom: 1rem;
+}
+
+.article h2 {
+  font-size: clamp(1.6rem, 2.6vw, 2.1rem);
+  margin: 3rem 0 1rem;
+}
+
+.article h3 {
+  font-family: 'Outfit', system-ui, sans-serif;
+  font-size: 1.35rem;
+  line-height: 1.2;
+  margin: 2rem 0 0.5rem;
+}
+
+.article .lede {
+  max-width: 42ch;
+  margin: 0 0 2rem;
+}
+
+.article ul,
+.article ol {
+  padding-left: 1.4rem;
+}
+
+.article li {
+  margin-bottom: 0.5rem;
+}
+
+.article li::marker {
+  color: var(--orange);
+}
+
+.article table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.5rem 0;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.article thead th {
+  text-align: left;
+  font-family: 'Outfit', system-ui, sans-serif;
+  font-weight: 700;
+  border-bottom: 2px solid var(--ink);
+}
+
+.article th,
+.article td {
+  padding: 0.7rem 0.9rem 0.7rem 0;
+  vertical-align: top;
+  border-bottom: 1px solid rgb(31 40 51 / 0.3);
+}
+
+.article td:first-child {
+  white-space: nowrap;
+}
+
+.note {
+  border: 2px solid var(--ink);
+  border-radius: 0.5rem;
+  padding: 0.25rem 1.25rem;
+  margin: 1.5rem 0;
+}
+
+.pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 4rem;
+  padding-top: 1.5rem;
+  border-top: 2px solid var(--ink);
+}
+
+.pager a {
+  display: block;
+  font-family: 'Outfit', system-ui, sans-serif;
+  font-size: 1.35rem;
+  text-decoration: none;
+  padding: 0.5rem 0;
+}
+
+.pager a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+}
+
+.pager small {
+  display: block;
+  font-family: 'Atkinson Hyperlegible', system-ui, sans-serif;
+  font-size: 0.95rem;
+}
+
+.pager a[rel='next'] {
+  text-align: right;
+}
+
+@media (max-width: 52rem) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .doc {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+
+  .side {
+    position: static;
+  }
+
+  dl div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .article table,
+  .article thead,
+  .article tbody {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .button {
+    transition: none;
+  }
+}

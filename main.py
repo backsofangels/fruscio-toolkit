@@ -13,9 +13,6 @@ Usage:
     python main.py around-the-world.epub --epub2-compat
     python main.py around-the-world.epub --validate
     python main.py around-the-world.epub --in-place
-    python main.py --audit books/ --csv audit.csv
-    python main.py --batch-input books/ --batch-output cleaned/ --skip-existing --csv summary.csv
-    python main.py --batch-input books/ --in-place
 """
 
 import argparse
@@ -27,11 +24,9 @@ from fruscio_toolkit.debug_report import write_debug_report
 from fruscio_toolkit.online import run_online
 from fruscio_toolkit.reflow import run_reflow
 from fruscio_toolkit.conformance import TextGuard, check_epub, print_problems, run_repair
-from fruscio_toolkit.audit import audit_dir, print_audit, save_audit_csv
 from fruscio_toolkit.core import PipelineReport
 from fruscio_toolkit.core.epub_utils import install_output
 from fruscio_toolkit.core.file_manager import PipelineFileTracker
-from fruscio_toolkit.batch_processor import BatchProcessor
 from fruscio_toolkit.pipeline import (
     run_phase0, run_phase1, run_phase2, run_phase3, run_phase4, run_phase5,
     run_phase6, run_phase7
@@ -52,7 +47,7 @@ def main():
         "epub",
         nargs="?",
         default=None,
-        help="Path to input EPUB file (or use --batch-input for batch processing)"
+        help="Path to input EPUB file"
     )
     
     parser.add_argument(
@@ -141,31 +136,9 @@ def main():
         help="Verbose output"
     )
     
-    parser.add_argument(
-        "--batch-input",
-        default=None,
-        help="Batch mode: directory containing EPUBs to process (preserves directory structure)"
-    )
     
-    parser.add_argument(
-        "--batch-output",
-        default=None,
-        help="Batch mode: directory where cleaned EPUBs will be saved"
-    )
     
-    parser.add_argument(
-        "--batch-report",
-        action="store_true",
-        help="Generate batch_report.json with processing results"
-    )
     
-    parser.add_argument(
-        "--audit",
-        default=None,
-        metavar="DIR",
-        help="Diagnose every EPUB in DIR (Phase 0 only, writes nothing), worst first"
-    )
-
     parser.add_argument(
         "--online",
         action="store_true",
@@ -181,17 +154,24 @@ def main():
     )
 
     parser.add_argument(
-        "--tui",
+        "--serve",
         action="store_true",
-        help="Open the terminal UI (needs textual: pip install textual)"
+        help="Open the web page on this computer (upload books, download the results; nothing leaves the machine)"
+    )
+
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=0,
+        help="With --serve: port to listen on (default: any free port)"
     )
 
     parser.add_argument(
         "--cbz",
         default=None,
         metavar="PATH",
-        help="Optimize a .cbz file or a folder of them for a device (needs Pillow): "
-             "pages larger than the screen are resized. Output: --output (file) or --batch-output (folder)"
+        help="Optimize a .cbz file for a device (needs Pillow): "
+             "pages larger than the screen are resized. Output: --output (default: <name>_<device>.cbz)"
     )
 
     parser.add_argument(
@@ -207,24 +187,10 @@ def main():
     )
 
     parser.add_argument(
-        "--csv",
-        default=None,
-        metavar="PATH",
-        help="With --audit or --batch-input: also save the results as a CSV file"
-    )
-
-    parser.add_argument(
-        "--skip-existing",
-        action="store_true",
-        help="Batch mode: skip books already done (output not older than input; "
-             "with --in-place: a .orig backup exists)"
-    )
-
-    parser.add_argument(
         "--in-place",
         action="store_true",
         help="Overwrite the input EPUB, keeping the original as <name>.epub.orig "
-             "(no --output / --batch-output)"
+             "(no --output)"
     )
 
     parser.add_argument(
@@ -240,13 +206,13 @@ def main():
 
     args.online = args.online or args.online_replace
 
-    if args.in_place and (args.output or args.batch_output):
-        print("Error: --in-place cannot be combined with --output or --batch-output", file=sys.stderr)
+    if args.in_place and args.output:
+        print("Error: --in-place cannot be combined with --output", file=sys.stderr)
         sys.exit(1)
 
-    if args.tui:
-        from fruscio_toolkit.tui import run_tui
-        run_tui()
+    if args.serve:
+        from fruscio_toolkit.web import run_web
+        run_web(args.port)
         sys.exit(0)
 
     # ========== CBZ MODE ==========
@@ -258,73 +224,14 @@ def main():
         if not Path(args.cbz).exists():
             print(f"Error: not found: {args.cbz}", file=sys.stderr)
             sys.exit(1)
-        rows = optimize_path(Path(args.cbz), Path(args.batch_output or args.output) if (args.batch_output or args.output) else None,
-                             args.device, args.skip_existing, args.webp)
+        rows = optimize_path(Path(args.cbz), Path(args.output) if args.output else None,
+                             args.device, args.webp)
         print_cbz(rows)
         sys.exit(1 if any(isinstance(r, str) and r.startswith(("failed", "output")) for _, r in rows) else 0)
 
-    # ========== AUDIT MODE ==========
-    if args.audit:
-        try:
-            rows = audit_dir(Path(args.audit))
-        except ValueError as e:
-            print(f"Error: {e}", file=sys.stderr)
-            sys.exit(1)
-        print_audit(rows)
-        if args.csv:
-            save_audit_csv(rows, args.csv)
-            print(f"CSV saved to: {args.csv}")
-        sys.exit(0)
-
-    # ========== BATCH MODE ==========
-    if args.batch_input:
-        if not args.batch_output and not args.in_place:
-            print("Error: --batch-output (or --in-place) required when using --batch-input", file=sys.stderr)
-            sys.exit(1)
-
-        try:
-            processor = BatchProcessor(
-                input_dir=Path(args.batch_input),
-                output_dir=Path(args.batch_output) if args.batch_output else None,
-                skip_existing=args.skip_existing,
-                in_place=args.in_place,
-                phases=args.phases,
-                realign_spine=args.realign_spine,
-                json_reports=args.json_reports,
-                debug=args.debug,
-                online=args.online,
-                online_replace=args.online_replace,
-                verbose=args.verbose,
-                lang=args.lang,
-                keep_toc_format=args.keep_toc_format,
-                toc_depth=args.toc_depth,
-                validate=args.validate,
-            )
-            
-            # Process all EPUBs
-            batch_report = processor.process_batch()
-            
-            # Print summary
-            processor.print_summary()
-            
-            # Save report if requested
-            if args.batch_report:
-                report_file = processor.save_batch_report()
-                print(f"\nBatch report saved to: {report_file}")
-
-            if args.csv:
-                processor.save_csv(args.csv)
-                print(f"CSV saved to: {args.csv}")
-
-            sys.exit(1 if batch_report.processed_failed else 0)
-        
-        except Exception as e:
-            print(f"Error: Batch processing failed: {e}", file=sys.stderr)
-            sys.exit(1)
-    
     # ========== SINGLE FILE MODE ==========
     if not args.epub:
-        print("Error: Must provide EPUB file or use --batch-input", file=sys.stderr)
+        print("Error: Must provide an EPUB file", file=sys.stderr)
         sys.exit(1)
     
     # Validate input file

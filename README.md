@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Status: alpha](https://img.shields.io/badge/status-alpha-orange)](https://github.com/backsofangels/fruscio-toolkit)
 
-A small command-line companion for the Nosferatu reader (Android). It brings badly made EPUBs ("wild" ones from Project Gutenberg, Calibre or PDF conversion) to the EPUB 3 standard, works on whole folders, and shrinks CBZ comics for a device.
+A small tool that runs on your computer and opens in your browser. It brings badly made EPUBs ("wild" ones from Project Gutenberg, Calibre or PDF conversion) to the EPUB 3 standard, works on many books at once, and shrinks CBZ comics for a device. It was made for the Fruscio reader (Android) and works on its own.
 
 It only works with what the EPUB already contains: it does not rebuild italics, dialogues or notes that the file lost, and it does not read PDFs.
 
@@ -29,20 +29,18 @@ Every step's output is compared with the previous one by a text guard (letters a
 
 On the three reference books (`tests/test_real_books.py`) the result has 0 epubcheck messages.
 
-**Online lookup** (opt-in, `--online`): fills what a book lacks (cover, language when missing or `UND`, publisher, author) from Open Library. It sends title and author to openlibrary.org and matches can be wrong, so a value the book already has is never replaced; differences are listed as suggestions in the `--debug` report. `--online-replace` also replaces a different author.
+**Online lookup** (opt-in): fills what a book lacks (cover, language when missing or `UND`, publisher, author) from Open Library. It sends title and author to openlibrary.org and matches can be wrong, so a value the book already has is never replaced; differences are listed as suggestions in the report. A second option also replaces a different author.
 
-**CBZ** (`--cbz`): pages bigger than the device screen are resized and re-encoded as JPEG quality 85 (or WebP quality 80 with `--webp`); pages are stored in natural order. Example: a 942 MB comic became 68 MB (JPEG) or 48 MB (WebP). Device profile: `nexus7` (800x1280).
-
-**Terminal UI** (`--tui`): form with EPUB, CBZ and Audit tabs; F5 runs, Esc cancels, Ctrl+Q quits. It runs `main.py` as a subprocess, so it behaves like the CLI.
+**CBZ**: pages bigger than the device screen are resized and re-encoded as JPEG quality 85 (or WebP quality 80); pages are stored in natural order. Example: a 942 MB comic became 68 MB (JPEG) or 48 MB (WebP). Device profile: Nexus 7 (800x1280).
 
 ## Install
 
 ```powershell
 pip install "fruscio-toolkit[all] @ git+https://github.com/backsofangels/fruscio-toolkit"   # or: uv tool install ...
-fruscio-toolkit --tui
+fruscio-toolkit --serve
 ```
 
-Extras: `cbz` (Pillow), `tui` (textual), `validate` (epubcheck, needs Java 8+), `all`. The Standard Ebooks tools (`pipx install standardebooks`) are optional: where they are missing, a custom implementation takes over.
+The second line opens the page in your browser. Extras: `cbz` (Pillow, for comics), `validate` (epubcheck, needs Java 8+), `all`. The Standard Ebooks tools (`pipx install standardebooks`) are optional: where they are missing, a custom implementation takes over.
 
 From a clone:
 
@@ -52,91 +50,44 @@ cd fruscio-toolkit
 python -m venv .venv
 .venv\Scripts\Activate.ps1          # Linux/macOS: source .venv/bin/activate
 pip install -e ".[all]"
+python main.py --serve
 ```
 
 **Release:** raise `__version__` in `fruscio_toolkit/__init__.py`, commit, then `git tag vX.Y.Z && git push origin vX.Y.Z`. The workflow `.github/workflows/release.yml` checks that the tag equals the version, runs the tests, builds the wheel and sdist, and publishes a GitHub Release with generated notes.
 
-## Usage
+## Use
 
-```powershell
-fruscio-toolkit wild.epub                                   # -> wild_clean.epub
-fruscio-toolkit wild.epub --output result.epub
-fruscio-toolkit wild.epub --check                           # list conformance problems, exit 1 on errors, writes nothing
-fruscio-toolkit wild.epub --debug                           # reports/wild_debug.txt
-fruscio-toolkit wild.epub --online --lang it                # fill missing cover/language/publisher/author
-fruscio-toolkit wild.epub --in-place                        # overwrite, original kept as wild.epub.orig
-fruscio-toolkit --audit books/ --csv audit.csv              # step 0 on a folder, worst first
-fruscio-toolkit --batch-input books/ --batch-output out/ --skip-existing --csv summary.csv
-fruscio-toolkit --batch-input books/ --in-place --skip-existing
-fruscio-toolkit --cbz comic.cbz [--webp] [--device nexus7]  # also accepts a folder of .cbz
-fruscio-toolkit --tui
-```
+Pick a job: **Fix books**, **Shrink comics** or **Check books**. Add up to 50 files at a time, run, and download each result or all of them as a zip. Originals are never touched. `--port` picks the port; the default is any free one.
 
-(`python main.py ...` works the same from a clone.)
+The page uploads a copy of each file to a server that listens on `127.0.0.1` only, behind a random token in the address. The copies are deleted when you stop the server. Standard library only, no extra install.
 
-`--audit` prints a `LVL` column: 0 has errors, 1 valid, 2 navigable (real TOC), 3 real paragraphs too, `-` cannot be processed.
-
-### Flags
-
-| Flag | Default | Description |
-|------|---------|-------------|
-| positional | required | Input EPUB (not needed with `--audit`, `--batch-input`, `--cbz`, `--tui`) |
-| `-o, --output` | `{input}_clean.epub` | Output path |
-| `-g, --ground-truth` | none | Standard Ebooks master EPUB for F1 scoring |
-| `--phases` | `0,R,L,1,2,3,4,5,6,7` | Comma-separated steps. Step 3 also needs `--realign-spine` |
-| `--toc-depth` | `3` | TOC levels kept (0 = all) |
-| `--check` | off | List conformance problems and exit (1 if errors); writes nothing |
-| `--lang` | unset | Language for typography rules (`en`, `it`, `fr`); also fills `dc:language` when the book has none or `UND`. A valid language is never overwritten |
-| `--realign-spine` | off | Split files at chapter boundaries (step 3) |
-| `--keep-toc-format` | off | Keep the original TOC (skip the step 4 rebuild) |
-| `--epub2-compat` | off | EPUB 2 output instead of EPUB 3 |
-| `--online` | off | Open Library lookup (see above; sends title and author to openlibrary.org) |
-| `--online-replace` | off | Implies `--online`; also replaces a different author (riskier) |
-| `--validate` | off | epubcheck on the final output |
-| `--dry-run` | off | Preview, no output written |
-| `--debug` | off | `reports/<book>_debug.txt`: run summary, problems before and after, epubcheck, TOC, changed documents with samples, step L decisions, online lookup |
-| `--debug-output` | off | Keep intermediate files in `tmp/` |
-| `--json-reports` | off | `reports/<book>_phase0_report.json` and `..._phase7_report.json` |
-| `-v, --verbose` | off | Show step details |
-| `--audit DIR` | - | Step 0 over a folder, worst first |
-| `--batch-input DIR` | - | Process every EPUB in a folder, recursively |
-| `--batch-output DIR` | - | Output folder (mirrors the input tree, files named `*-cleaned.epub`) |
-| `--batch-report` | off | `batch_report.json` with success rate and TOC entries per file |
-| `--csv FILE` | - | CSV of the audit or batch result |
-| `--skip-existing` | off | Skip books that already have an output (or a `.orig` with `--in-place`) |
-| `--in-place` | off | Overwrite the input; original kept as `.epub.orig` |
-| `--cbz PATH` | - | Optimize a `.cbz` or a folder of them; needs Pillow. Output: `--output` (default `<name>_<device>.cbz`) or `--batch-output` (default `<folder>_optimized`) |
-| `--webp` | off | With `--cbz`: WebP quality 80 instead of JPEG 85 (about a third smaller; the reader must support WebP) |
-| `--device` | `nexus7` | With `--cbz`: device profile |
-| `--tui` | off | Terminal UI; needs textual |
-
-## Files
-
-Intermediate files go in `tmp/` (`<book>_p1.epub` ... `<book>_p6.epub`) and are removed at the end, unless `--debug-output` is set. Reports go in `reports/` with the book name as prefix. By default only the input and `<book>_clean.epub` remain.
+Documentation: https://backsofangels.github.io/fruscio-toolkit/
 
 ## Reader notes
 
-Two behaviors of the Nosferatu reader shape the output: it names a page after the TOC entry of its file (so step L writes one file per chapter), and it lists every link in `nav.xhtml` as a TOC entry (so no `landmarks` nav is generated).
+Two behaviors of the Fruscio reader shape the output: it names a page after the TOC entry of its file (so step L writes one file per chapter), and it lists every link in `nav.xhtml` as a TOC entry (so no `landmarks` nav is generated).
 
 ## Project structure
 
+
 ```plain
 fruscio-toolkit/
-├── main.py                       # CLI entry point
+├── main.py                       # the engine the web page runs
 ├── pyproject.toml                # package, extras, script `fruscio-toolkit`
 ├── fruscio_toolkit/
 │   ├── conformance.py            # step R: checks and lossless repairs, EPUB 3 upgrade
 │   ├── reflow.py                 # step L: paragraphs, page numbers, chapter files
-│   ├── online.py                 # --online: Open Library lookup
-│   ├── cbz.py                    # --cbz: resize and re-encode for a device
-│   ├── tui.py                    # --tui: textual front end
-│   ├── audit.py                  # --audit: step 0 on a folder
-│   ├── batch_processor.py        # batch runs
-│   ├── debug_report.py           # --debug report
+│   ├── online.py                 # Open Library lookup
+│   ├── cbz.py                    # resize and re-encode CBZ for a device
+│   ├── web.py                    # the local server (uploads, runs, downloads)
+│   ├── web/                      # the page: index.html, style.css, app.js
+│   ├── audit.py                  # the Check books job
+│   ├── debug_report.py           # the run report
 │   ├── core/                     # models, ZIP/EPUB utilities, file manager, SE tool wrapper
 │   └── pipeline/                 # phase0.py ... phase7.py
 ├── tests/                        # unittest suite (no pytest needed)
-└── .github/workflows/release.yml
+├── wiki/                         # documentation site (Astro), published by .github/workflows/pages.yml
+└── .github/workflows/
 ```
 
 ## Tests

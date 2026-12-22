@@ -1,0 +1,49 @@
+---
+import Base from './Base.astro';
+import { pages, repo } from '../data/nav';
+
+const { frontmatter } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const here = Astro.url.pathname.replace(/\/$/, '').split('/').pop();
+const i = pages.findIndex((p) => p.path === here);
+const prev = pages[i - 1];
+const next = pages[i + 1];
+const edit = `${repo}/blob/master/wiki/src/pages/${here}.md`;
+---
+
+<Base title={frontmatter.title} description={frontmatter.description}>
+  <div class="doc">
+    <nav class="side" aria-label="Pages">
+      <details open>
+        <summary>Pages</summary>
+        <ul>
+          <li><a href={base}>Overview</a></li>
+          {
+            pages.map((p) => (
+              <li>
+                <a href={`${base}${p.path}/`} aria-current={p.path === here ? 'page' : undefined}>
+                  {p.title}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </details>
+    </nav>
+    <main id="main" class="article">
+      <h1>{frontmatter.title}</h1>
+      <p class="lede">{frontmatter.description}</p>
+      <slot />
+      <nav class="pager" aria-label="Previous and next">
+        {prev ? <a rel="prev" href={`${base}${prev.path}/`}><small>Previous</small>{prev.title}</a> : <span />}
+        {next ? <a rel="next" href={`${base}${next.path}/`}><small>Next</small>{next.title}</a> : <span />}
+      </nav>
+      <p class="fine"><a href={edit}>Edit this page on GitHub</a></p>
+    </main>
+  </div>
+  <script>
+    // On wide screens the page list is always open; on narrow ones it starts closed.
+    const d = document.querySelector<HTMLDetailsElement>('.side details');
+    if (d && window.matchMedia('(max-width: 52rem)').matches) d.open = false;
+  </script>
+</Base>

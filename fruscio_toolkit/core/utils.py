@@ -174,11 +174,3 @@ def parse_ncx_entries_with_depth(ncx_bytes: bytes) -> list[tuple[str, str, int]]
                 entries.append((label, src, depth))
     
     return entries
-
-
-def write_csv(path, fieldnames: list[str], rows: list[dict]) -> None:
-    """Write rows as CSV. utf-8-sig so Excel reads accented names correctly."""
-    with open(path, "w", newline="", encoding="utf-8-sig") as f:
-        writer = csv.DictWriter(f, fieldnames=fieldnames)
-        writer.writeheader()
-        writer.writerows(rows)

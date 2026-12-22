@@ -5,7 +5,6 @@ import unittest
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
-from fruscio_toolkit.batch_processor import BatchProcessor
 from fruscio_toolkit.core import PipelineReport
 from fruscio_toolkit.core.epub_utils import EPUBRepackager
 from fruscio_toolkit.pipeline.phase0 import Phase0Analyzer
@@ -129,19 +128,6 @@ class TestFixes(unittest.TestCase):
         src = make_epub(self.tmp / "in.epub")
         out = str(self.tmp / "p5.epub")
         self.assertTrue(run_phase5(src, out, PipelineReport(input=src), "it"))
-        self.assertIn("«ciao»", self.read(out, "c1.xhtml"))
-
-    def test_batch_isolated_tmp_lang_and_failure_reported(self):
-        indir, outdir = self.tmp / "in", self.tmp / "out"
-        (indir / "a").mkdir(parents=True)
-        (indir / "b").mkdir()
-        make_epub(indir / "a" / "book.epub")
-        make_epub(indir / "b" / "book.epub")  # same stem as the other: used to collide in tmp/
-        (indir / "bad.epub").write_bytes(b"not a zip")
-        batch = BatchProcessor(indir, outdir, phases="1,2,4,5", lang="it")
-        report = batch.process_batch()
-        self.assertEqual((report.processed_successful, report.processed_failed), (2, 1))
-        out = str(outdir / "a" / "book-cleaned.epub")
         self.assertIn("«ciao»", self.read(out, "c1.xhtml"))
 
 

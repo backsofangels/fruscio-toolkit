@@ -1,6 +1,5 @@
 """End-to-end CLI tests: main.py run as a subprocess in a scratch folder. Run: python -m unittest tests.test_cli"""
 
-import csv
 import hashlib
 import json
 import subprocess
@@ -54,7 +53,7 @@ class TestSingleFile(CliCase):
     def test_no_arguments_is_an_error(self):
         r = self.run_cli()
         self.assertEqual(r.returncode, 1)
-        self.assertIn("Must provide EPUB", r.stderr)
+        self.assertIn("Must provide an EPUB", r.stderr)
 
     def test_missing_input_is_an_error(self):
         r = self.run_cli("nope.epub")
@@ -171,16 +170,13 @@ class TestRepairAndCheck(CliCase):
 
 
 class TestTocDepth(CliCase):
-    def test_toc_depth_limits_the_levels_in_single_and_batch_mode(self):
+    def test_toc_depth_limits_the_levels(self):
         deep = {"c.xhtml": page('<h1 id="a">Uno</h1><h2 id="b">Due</h2><h3 id="c">Tre</h3>')}
         build_epub(self.work / "deep.epub", deep)
         self.assertEqual(self.run_cli("deep.epub", "--toc-depth", "1").returncode, 0)
         self.assertEqual(len(toc_hrefs(str(self.work / "deep_clean.epub"))), 1)
-        lib = self.work / "lib"
-        lib.mkdir()
-        build_epub(lib / "deep.epub", deep)
-        self.assertEqual(self.run_cli("--batch-input", lib, "--batch-output", "out", "--toc-depth", "2").returncode, 0)
-        self.assertEqual(len(toc_hrefs(str(self.work / "out" / "deep-cleaned.epub"))), 2)
+        self.assertEqual(self.run_cli("deep.epub", "--toc-depth", "2", "--output", "two.epub").returncode, 0)
+        self.assertEqual(len(toc_hrefs(str(self.work / "two.epub"))), 2)
 
 
 class TestDebugReport(CliCase):
@@ -197,83 +193,13 @@ class TestDebugReport(CliCase):
         self.assertEqual(self.run_cli("book.epub").returncode, 0)
         self.assertFalse((self.work / "reports").exists())
 
-    def test_debug_in_batch_mode_and_in_place(self):
-        lib = self.work / "lib"
-        lib.mkdir()
-        build_epub(lib / "a.epub", BOOK)
-        self.assertEqual(self.run_cli("--batch-input", lib, "--in-place", "--debug").returncode, 0)
-        self.assertTrue((self.work / "reports" / "a_debug.txt").exists())
+    def test_debug_with_in_place(self):
+        self.book()
+        self.assertEqual(self.run_cli("book.epub", "--in-place", "--debug").returncode, 0)
+        self.assertTrue((self.work / "reports" / "book_debug.txt").exists())
 
 
-class TestBatchAndAudit(CliCase):
-    def library(self) -> Path:
-        lib = self.work / "lib"
-        lib.mkdir()
-        for name in ("a.epub", "b.epub"):
-            build_epub(lib / name, BOOK, ncx_points=numbered_points(("Capitolo I", "ch1.xhtml#a")))
-        return lib
-
-    def test_batch_needs_an_output_target(self):
-        r = self.run_cli("--batch-input", self.library())
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("--batch-output", r.stderr)
-
-    def test_batch_processes_every_book_and_writes_a_csv(self):
-        lib = self.library()
-        r = self.run_cli("--batch-input", lib, "--batch-output", "out", "--csv", "sum.csv")
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        for name in ("a-cleaned.epub", "b-cleaned.epub"):
-            self.assertEqual(epub_problems(str(self.work / "out" / name)), [])
-        with open(self.work / "sum.csv", encoding="utf-8-sig", newline="") as f:
-            self.assertEqual(len(list(csv.DictReader(f))), 2)
-        self.assertFalse((self.work / "tmp").exists(), "batch must not use the shared tmp/")
-
-    def test_one_broken_book_fails_the_run_but_not_the_others(self):
-        lib = self.library()
-        (lib / "bad.epub").write_bytes(b"not a zip")
-        r = self.run_cli("--batch-input", lib, "--batch-output", "out")
-        self.assertEqual(r.returncode, 1, r.stdout)
-        self.assertEqual(epub_problems(str(self.work / "out" / "a-cleaned.epub")), [])
-        self.assertEqual(epub_problems(str(self.work / "out" / "b-cleaned.epub")), [])
-        self.assertFalse((self.work / "out" / "bad-cleaned.epub").exists())
-
-    def test_batch_keeps_the_folder_structure(self):
-        lib = self.library()
-        (lib / "sub").mkdir()
-        build_epub(lib / "sub" / "c.epub", BOOK)
-        r = self.run_cli("--batch-input", lib, "--batch-output", "out")
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual(epub_problems(str(self.work / "out" / "sub" / "c-cleaned.epub")), [])
-
-    def test_skip_existing_does_not_redo_finished_books(self):
-        lib = self.library()
-        self.run_cli("--batch-input", lib, "--batch-output", "out")
-        stamp = (self.work / "out" / "a-cleaned.epub").stat().st_mtime_ns
-        r = self.run_cli("--batch-input", lib, "--batch-output", "out", "--skip-existing")
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual((self.work / "out" / "a-cleaned.epub").stat().st_mtime_ns, stamp)
-        self.assertIn("Skipped", r.stdout)
-
-    def test_batch_in_place_backs_up_and_is_not_repeated(self):
-        lib = self.library()
-        original = sha(lib / "a.epub")
-        self.assertEqual(self.run_cli("--batch-input", lib, "--in-place").returncode, 0)
-        self.assertEqual(sha(lib / "a.epub.orig"), original)
-        again = self.run_cli("--batch-input", lib, "--in-place", "--skip-existing")
-        self.assertEqual(again.returncode, 0)
-        self.assertEqual(sha(lib / "a.epub.orig"), original, "second run rewrote the backup")
-
-    def test_audit_lists_worst_first_and_never_writes_to_the_library(self):
-        lib = self.library()
-        build_epub(lib / "worst.epub", {"ch1.xhtml": page("<p>Capitolo I</p>"), "ch2.xhtml": page("<p>x</p>")})
-        before = sorted(p.name for p in lib.iterdir())
-        r = self.run_cli("--audit", lib, "--csv", "audit.csv")
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual(sorted(p.name for p in lib.iterdir()), before)
-        with open(self.work / "audit.csv", encoding="utf-8-sig", newline="") as f:
-            rows = list(csv.DictReader(f))
-        self.assertEqual(rows[0]["file"], "worst.epub")
-
+class TestAudit(CliCase):
     def level(self, name, chapters, **kw) -> str:
         from fruscio_toolkit.audit import audit_file
         build_epub(self.work / name, chapters, **kw)
@@ -289,9 +215,6 @@ class TestBatchAndAudit(CliCase):
         self.assertEqual(self.level("broken.epub", broken, ncx_points=toc), "0")
         lines = {"c.xhtml": doc(*padded(["Fine."]))}
         self.assertEqual(self.level("lines.epub", lines, ncx_points=numbered_points(("Uno", "c.xhtml"))), "2")
-
-    def test_audit_of_a_missing_folder_is_an_error(self):
-        self.assertEqual(self.run_cli("--audit", "nowhere").returncode, 1)
 
 
 if __name__ == "__main__":
