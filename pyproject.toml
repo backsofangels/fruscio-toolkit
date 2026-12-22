@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "fruscio-toolkit"
 dynamic = ["version"]
-description = "Command-line companion for the Nosferatu reader: fixes badly made EPUBs and optimizes CBZ for a device"
+description = "A local web page that fixes badly made EPUBs, upgrades them to EPUB 3 and shrinks CBZ comics for a device"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
