@@ -14,8 +14,11 @@ from zipfile import ZIP_STORED, BadZipFile, ZipFile
 
 from PIL import Image, ImageOps
 
-# name -> screen (width, height), portrait
-DEVICES = {"nexus7": (800, 1280)}
+# profile = screen resolution in portrait, as "WIDTHxHEIGHT". Generic on purpose: pick the one that matches your screen.
+DEVICES = {name: tuple(map(int, name.split("x"))) for name in (
+    "720x1280", "800x1280", "1080x1920", "1200x1920", "1536x2048", "1600x2560",
+)}
+DEFAULT_DEVICE = "800x1280"
 IMAGE_EXT = (".jpg", ".jpeg", ".png", ".webp")
 QUALITY = 85
 WEBP_QUALITY = 80
@@ -53,7 +56,7 @@ def _shrink(data: bytes, screen: tuple[int, int], webp: bool = False) -> bytes |
         return out.getvalue()
 
 
-def optimize_cbz(src: str, dst: str, device: str = "nexus7", webp: bool = False) -> CbzResult:
+def optimize_cbz(src: str, dst: str, device: str = DEFAULT_DEVICE, webp: bool = False) -> CbzResult:
     screen = DEVICES[device]
     result = CbzResult()
     with ZipFile(src) as zin, ZipFile(dst, "w") as zout:

@@ -176,8 +176,8 @@ class Run:
         out_dir.mkdir(parents=True, exist_ok=True)
         o = self.options
         webp = bool(o.get("webp"))
-        target = out_dir / f"{Path(f['name']).stem}_{o.get('device') or 'nexus7'}{'_webp' if webp else ''}.cbz"
-        args = ["--cbz", f["src"], "--output", str(target), "--device", o.get("device") or "nexus7"] + (["--webp"] if webp else [])
+        target = out_dir / f"{Path(f['name']).stem}_{o.get('device') or '800x1280'}{'_webp' if webp else ''}.cbz"
+        args = ["--cbz", f["src"], "--output", str(target), "--device", o.get("device") or "800x1280"] + (["--webp"] if webp else [])
         self.step(f, "pages", "Resize and re-encode the pages")
         for line in self.execute(f, args):
             if m := re.search(r"(\d+) pages, (\d+) resized, ([\d.]+) MB -> ([\d.]+) MB", line):

@@ -35,6 +35,6 @@ The only network use is the optional [online lookup](../online/), and it is off 
 | Also replace the author when it differs | A wrong match overwrites a correct author |
 | Check the result with epubcheck | Needs Java |
 
-**Shrink comics** has the device (Nexus 7) and a WebP choice. **Check books** has no options: it lists what is wrong and changes nothing.
+**Shrink comics** has the screen resolution and a WebP choice. **Check books** has no options: it lists what is wrong and changes nothing.
 
 Behind the page, [each book is processed by a separate run of the same engine](../how-it-works/#the-web-server), so a failure in one book never stops the others.

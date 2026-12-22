@@ -2,6 +2,8 @@
 const MAX_FILES = 50;
 const EXT = { epub: ".epub", cbz: ".cbz", check: ".epub" };
 const GO = { epub: "Fix books", cbz: "Shrink comics", check: "Check books" };
+// What the resting page calls things, per job. The heading and the empty card follow the job.
+const WORDS = { epub: ["Books", "book", "Problems found", "Contents entries"], cbz: ["Comics", "comic", "Size", "Pages"], check: ["Books", "book", "Problems found", "Contents entries"] };
 const STAMPS = { done: "Done", warn: "Done with warnings", failed: "Failed", stopped: "Stopped" };
 const LEVELS = ["has errors", "valid", "real contents", "real contents and paragraphs"];
 
@@ -49,6 +51,9 @@ function setJob(job) {
   state.job = job; state.files = []; state.run = null; state.cards = []; clearInterval(state.timer);
   document.querySelectorAll("fieldset[data-job]").forEach((f) => (f.hidden = f.dataset.job !== job));
   $("go").textContent = GO[job]; $("picker").accept = EXT[job];
+  const [title, noun, row1, row2] = WORDS[job];
+  $("intake-title").textContent = title; $("ghost-name").textContent = `${noun[0].toUpperCase()}${noun.slice(1)} name`;
+  $("ghost-slot").textContent = `No ${noun} yet. Pick one to start.`; $("ghost-row1").textContent = row1; $("ghost-row2").textContent = row2;
   $("results").replaceChildren(); $("all").hidden = true; showError("");
   renderFiles();
 }

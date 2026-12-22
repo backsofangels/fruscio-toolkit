@@ -55,6 +55,20 @@ class TestCbz(unittest.TestCase):
         self.assertLessEqual((w, h), (800, 1280))
         self.assertAlmostEqual(w / h, 1600 / 2400, places=2)  # same shape
 
+    def test_every_profile_is_a_portrait_resolution_and_fits_its_own_screen(self):
+        from fruscio_toolkit.cbz import DEFAULT_DEVICE, DEVICES
+        self.assertIn(DEFAULT_DEVICE, DEVICES)
+        for name, (w, h) in DEVICES.items():
+            self.assertEqual(name, f"{w}x{h}")
+            self.assertLess(w, h)
+        page = jpeg(2400, 3600)
+        sizes = {}
+        for name in ("720x1280", "1600x2560"):
+            _, dst = self.run_opt(self.cbz(pages={"p.jpg": page}), device=name)
+            sizes[name] = self.size_of(dst, "p.jpg")
+            self.assertLessEqual(sizes[name], DEVICES[name])
+        self.assertGreater(sizes["1600x2560"][0], sizes["720x1280"][0])
+
     def test_pages_that_fit_are_copied_byte_for_byte(self):
         small = jpeg(600, 900)
         r, dst = self.run_opt(self.cbz(pages={"p1.jpg": small}))
@@ -101,7 +115,7 @@ class TestCbz(unittest.TestCase):
         run = lambda *a: subprocess.run([sys.executable, MAIN, *a], cwd=self.tmp, capture_output=True, text=True, encoding="utf-8")
         r = run("--cbz", "book.cbz")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertTrue((self.tmp / "book_nexus7.cbz").exists())
+        self.assertTrue((self.tmp / "book_800x1280.cbz").exists())
         self.assertEqual(src.read_bytes(), before)
         self.assertEqual(run("--cbz", "book.cbz", "--output", "book.cbz").returncode, 1)
         self.assertEqual(src.read_bytes(), before)
