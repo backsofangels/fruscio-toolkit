@@ -17,7 +17,7 @@ Python 3.10+. Use the project venv (`.venv`). `epubcheck` needs Java. Slow real-
 
 - `main.py`: CLI, runs the steps in order.
 - `fruscio_toolkit/conformance.py`: step R (checks, lossless repairs, EPUB 3 upgrade, `TextGuard`).
-- `fruscio_toolkit/reflow.py`: step L. `online.py`: `--online`. `cbz.py`: `--cbz`. `tui.py`: `--tui`. `audit.py`: `--audit`. `batch_processor.py`: batch. `debug_report.py`: `--debug`.
+- `fruscio_toolkit/reflow.py`: step L. `online.py`: `--online`. `cbz.py`: `--cbz`. `tui.py`: `--tui`. `web.py` + `web/`: `--serve` (stdlib server, plain HTML/CSS/JS, one subprocess of `main.py` per book; keep it in step with `tui.build_args`). `audit.py`: `--audit`. `batch_processor.py`: batch. `debug_report.py`: `--debug`.
 - `fruscio_toolkit/pipeline/phase0.py` ... `phase7.py`: the numbered steps. `core/`: models, ZIP/EPUB utilities, file manager, SE tool wrapper.
 - Default order: `0,R,L,1,2,3,4,5,6,7`, then a final R pass (`Z`) because later steps can drop anchors links still use. Step 3 needs `--realign-spine`; `O` (online) runs after R only with `--online`.
 

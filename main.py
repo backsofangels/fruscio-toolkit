@@ -181,6 +181,19 @@ def main():
     )
 
     parser.add_argument(
+        "--serve",
+        action="store_true",
+        help="Open the web page on this computer (upload books, download the results; nothing leaves the machine)"
+    )
+
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=0,
+        help="With --serve: port to listen on (default: any free port)"
+    )
+
+    parser.add_argument(
         "--tui",
         action="store_true",
         help="Open the terminal UI (needs textual: pip install textual)"
@@ -243,6 +256,11 @@ def main():
     if args.in_place and (args.output or args.batch_output):
         print("Error: --in-place cannot be combined with --output or --batch-output", file=sys.stderr)
         sys.exit(1)
+
+    if args.serve:
+        from fruscio_toolkit.web import run_web
+        run_web(args.port)
+        sys.exit(0)
 
     if args.tui:
         from fruscio_toolkit.tui import run_tui

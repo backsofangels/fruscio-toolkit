@@ -26,5 +26,8 @@ py-modules = ["main"]  # shortcut: the CLI lives in a top-level main.py; the TUI
 [tool.setuptools.packages.find]
 include = ["fruscio_toolkit*"]
 
+[tool.setuptools.package-data]
+fruscio_toolkit = ["web/*"]
+
 [tool.setuptools.dynamic]
 version = { attr = "fruscio_toolkit.__version__" }

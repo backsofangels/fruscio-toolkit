@@ -33,6 +33,8 @@ On the three reference books (`tests/test_real_books.py`) the result has 0 epubc
 
 **CBZ** (`--cbz`): pages bigger than the device screen are resized and re-encoded as JPEG quality 85 (or WebP quality 80 with `--webp`); pages are stored in natural order. Example: a 942 MB comic became 68 MB (JPEG) or 48 MB (WebP). Device profile: `nexus7` (800x1280).
 
+**Web page** (`--serve`): the same jobs in the browser, for people who prefer not to use a terminal. Add one or many files (up to 50 at a time), run, and download each result or all of them as a zip. Three jobs: fix books, shrink comics, check books. Files are uploaded to a server that listens on `127.0.0.1` only, behind a random token in the address, and are deleted when you stop it; originals are never touched. Standard library only, no extra install.
+
 **Terminal UI** (`--tui`): form with EPUB, CBZ and Audit tabs; F5 runs, Esc cancels, Ctrl+Q quits. It runs `main.py` as a subprocess, so it behaves like the CLI.
 
 ## Install
@@ -69,6 +71,7 @@ fruscio-toolkit --audit books/ --csv audit.csv              # step 0 on a folder
 fruscio-toolkit --batch-input books/ --batch-output out/ --skip-existing --csv summary.csv
 fruscio-toolkit --batch-input books/ --in-place --skip-existing
 fruscio-toolkit --cbz comic.cbz [--webp] [--device nexus7]  # also accepts a folder of .cbz
+fruscio-toolkit --serve                                     # web page on this computer (opens the browser)
 fruscio-toolkit --tui
 ```
 
@@ -108,6 +111,8 @@ fruscio-toolkit --tui
 | `--cbz PATH` | - | Optimize a `.cbz` or a folder of them; needs Pillow. Output: `--output` (default `<name>_<device>.cbz`) or `--batch-output` (default `<folder>_optimized`) |
 | `--webp` | off | With `--cbz`: WebP quality 80 instead of JPEG 85 (about a third smaller; the reader must support WebP) |
 | `--device` | `nexus7` | With `--cbz`: device profile |
+| `--serve` | off | Web page on `127.0.0.1` (upload, run, download); no extra install |
+| `--port` | any free | With `--serve`: port to listen on |
 | `--tui` | off | Terminal UI; needs textual |
 
 ## Files
@@ -130,6 +135,8 @@ fruscio-toolkit/
 │   ├── online.py                 # --online: Open Library lookup
 │   ├── cbz.py                    # --cbz: resize and re-encode for a device
 │   ├── tui.py                    # --tui: textual front end
+│   ├── web.py                    # --serve: local server (uploads, runs, downloads)
+│   ├── web/                      # the page: index.html, style.css, app.js
 │   ├── audit.py                  # --audit: step 0 on a folder
 │   ├── batch_processor.py        # batch runs
 │   ├── debug_report.py           # --debug report
