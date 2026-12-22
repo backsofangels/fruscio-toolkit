@@ -11,3 +11,5 @@ to-clean/
 dist/
 build/
 *.egg-info/
+!wiki/package.json
+!wiki/package-lock.json
