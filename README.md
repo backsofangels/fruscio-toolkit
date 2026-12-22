@@ -31,7 +31,7 @@ On the three reference books (`tests/test_real_books.py`) the result has 0 epubc
 
 **Online lookup** (opt-in): fills what a book lacks (cover, language when missing or `UND`, publisher, author) from Open Library. It sends title and author to openlibrary.org and matches can be wrong, so a value the book already has is never replaced; differences are listed as suggestions in the report. A second option also replaces a different author.
 
-**CBZ**: pages bigger than the device screen are resized and re-encoded as JPEG quality 85 (or WebP quality 80); pages are stored in natural order. Example: a 942 MB comic became 68 MB (JPEG) or 48 MB (WebP). Device profile: Nexus 7 (800x1280).
+**CBZ**: pages bigger than the device screen are resized and re-encoded as JPEG quality 85 (or WebP quality 80); pages are stored in natural order. Example: a 942 MB comic became 68 MB (JPEG) or 48 MB (WebP). Screen profiles are generic resolutions (720x1280, 800x1280, 1080x1920, 1200x1920, 1536x2048, 1600x2560); the default is 800x1280.
 
 ## Install
 

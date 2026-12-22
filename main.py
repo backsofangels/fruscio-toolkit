@@ -182,8 +182,8 @@ def main():
 
     parser.add_argument(
         "--device",
-        default="nexus7",
-        help="With --cbz: target device profile (default: nexus7, 800x1280)"
+        default="800x1280",
+        help="With --cbz: screen resolution profile, WIDTHxHEIGHT in portrait (default: 800x1280; see DEVICES in cbz.py)"
     )
 
     parser.add_argument(
