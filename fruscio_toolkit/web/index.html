@@ -73,7 +73,7 @@
           <p class="help flat">Checking reads each book and changes nothing.</p>
         </fieldset>
         <div class="actions">
-          <button type="submit" class="btn btn-primary" id="go">Fix book</button>
+          <button type="submit" class="btn btn-primary" id="go">Fix books</button>
           <button type="button" class="btn btn-quiet" id="stop" hidden>Stop</button>
         </div>
       </form>
@@ -83,11 +83,11 @@
       <p class="sr" id="status" role="status"></p>
       <h2 id="cards-title">Repair cards</h2>
       <article class="repair ghost" id="empty">
-        <header class="repair-head"><h3 class="repair-name">Book name</h3><span class="repair-time">&mdash;</span></header>
+        <header class="repair-head"><h3 class="repair-name" id="ghost-name">Book name</h3><span class="repair-time">&mdash;</span></header>
         <table class="condition"><thead><tr><th>Condition</th><th>Before</th><th>After</th></tr></thead>
-          <tbody><tr><th scope="row">Problems found</th><td>&mdash;</td><td>&mdash;</td></tr><tr><th scope="row">Contents entries</th><td>&mdash;</td><td>&mdash;</td></tr></tbody></table>
+          <tbody><tr><th scope="row" id="ghost-row1">Problems found</th><td>&mdash;</td><td>&mdash;</td></tr><tr><th scope="row" id="ghost-row2">Contents entries</th><td>&mdash;</td><td>&mdash;</td></tr></tbody></table>
         <ul class="ghost-steps" aria-hidden="true"><li></li><li></li><li></li><li></li></ul>
-        <p class="slot">No book yet. Pick one to start.</p>
+        <p class="slot" id="ghost-slot">No book yet. Pick one to start.</p>
       </article>
       <div id="results"></div>
       <div class="all" id="all" hidden><a class="btn btn-quiet" id="all-link" href="#">Download all</a></div>
