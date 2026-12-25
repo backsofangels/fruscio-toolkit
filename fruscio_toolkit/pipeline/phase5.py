@@ -10,8 +10,14 @@ from bs4.element import PreformattedString
 from ..core import EPUBPhaseBase, PipelineReport, select_parser
 
 
+# A quoted passage: a non-space just inside both quotes, so the gap between two quoted bits ("a" and "b") is not one.
+QUOTED = re.compile(r'"(?=\S)([^"]*[^"\s])"')
+SPACES = "[ \u00a0\u202f]+"
+LANGUAGES = ("en", "it", "fr", "es")  # en keeps what SE typogrify does; the others add their own rules
+
+
 class Phase5Typogrifier(EPUBPhaseBase):
-    """Typography enhancement using SE tool and custom Italian rules."""
+    """Typography enhancement using SE tool and custom rules for Italian, French and Spanish."""
 
     def __init__(self, epub_path: str, report: PipelineReport, language: str = "en"):
         super().__init__(epub_path, report)
@@ -26,7 +32,7 @@ class Phase5Typogrifier(EPUBPhaseBase):
         """Run se typogrify, then the language rules SE does not know (before the base class repacks)."""
         if not super()._try_se_tool(tool_name):
             return False
-        if self.language == "it":
+        if self.language in ("it", "fr", "es"):
             for xhtml_path in self._find_spine_files():
                 self._typogrify_file(xhtml_path)
         return True
@@ -108,8 +114,8 @@ class Phase5Typogrifier(EPUBPhaseBase):
         self._apply_universal_rules(soup)
         
         # Apply language-specific rules
-        if self.language == "it":
-            self._apply_italian_rules(soup)
+        if self.language in ("it", "fr", "es"):
+            self._apply_language_rules(soup)
         
         # Write back
         output = soup.encode("utf-8", formatter="minimal")
@@ -127,13 +133,16 @@ class Phase5Typogrifier(EPUBPhaseBase):
         # Here we ensure consistency in text nodes
         pass
 
-    def _apply_italian_rules(self, soup: BeautifulSoup) -> None:
+    def _apply_language_rules(self, soup: BeautifulSoup) -> None:
         """
-        Apply Italian typography rules:
-        - Straight double quotes → guillemets: "text" → «text»
-        - Non-breaking space before: ?, !, :, ; → \u00a0?, \u00a0!, etc.
-        - Preserve existing «» guillemets
+        Italian: "text" → «text»; a space before ? ! : ; becomes a non-breaking space.
+        French: "text" → «\u00a0text\u00a0»; a space before ; ! ? becomes a narrow no-break space, before : a no-break one.
+        Spanish: "text" → «text», nothing else (¿ and ¡ are never added: the book either has them or not).
+        Existing guillemets are kept. Only spaces that already exist are changed, never added before punctuation.
         """
+        quotes, spaces = {"it": (self._convert_italian_quotes, self._apply_nbsps_italian),
+                          "fr": (self._convert_french_quotes, self._apply_nbsps_french),
+                          "es": (self._convert_italian_quotes, None)}[self.language]
         # Process all text nodes
         for tag in soup.find_all(string=True):
             # XML declaration, doctype and comments are strings too: rewriting them breaks the file
@@ -142,11 +151,9 @@ class Phase5Typogrifier(EPUBPhaseBase):
             if isinstance(tag, str) and tag.strip():
                 new_text = tag
                 
-                # Apply Italian quote rules
-                new_text = self._convert_italian_quotes(new_text)
-                
-                # Apply non-breaking space rules
-                new_text = self._apply_nbsps_italian(new_text)
+                new_text = quotes(new_text)
+                if spaces:
+                    new_text = spaces(new_text)
                 
                 if new_text != tag:
                     tag.replace_with(new_text)
@@ -159,26 +166,20 @@ class Phase5Typogrifier(EPUBPhaseBase):
         
         Avoid converting if already using guillemets.
         """
-        # Pattern: " followed by non-whitespace
-        # Replace with « ... »
-        
-        # First, protect already-converted guillemets
-        text = text.replace("«", "\x00GUILLEMET_OPEN\x00")
-        text = text.replace("»", "\x00GUILLEMET_CLOSE\x00")
-        
-        # Convert straight quotes
-        # Pattern: "word...word"
-        text = re.sub(
-            r'"([^"]+)"',
-            r'«\1»',
-            text
-        )
-        
-        # Restore guillemets
-        text = text.replace("\x00GUILLEMET_OPEN\x00", "«")
-        text = text.replace("\x00GUILLEMET_CLOSE\x00", "»")
-        
-        return text
+        return QUOTED.sub(r"«\1»", text)
+
+    @staticmethod
+    def _convert_french_quotes(text: str) -> str:
+        r"""French guillemets keep a no-break space inside: "text" → «\u00a0text\u00a0»; existing ones get the same."""
+        text = QUOTED.sub("«\u00a0\\1\u00a0»", text)
+        text = re.sub(r"«" + SPACES + "|«(?=\\S)", "«\u00a0", text)
+        return re.sub(SPACES + "»|(?<=\\S)»", "\u00a0»", text)
+
+    @staticmethod
+    def _apply_nbsps_french(text: str) -> str:
+        r"""A space before ; ! ? becomes U+202F (narrow no-break), one before : becomes U+00A0. No space is added."""
+        text = re.sub(SPACES + r"(?=[;!?])", "\u202f", text)
+        return re.sub(SPACES + r":(?!//)", "\u00a0:", text)
 
     @staticmethod
     def _apply_nbsps_italian(text: str) -> str:
@@ -224,7 +225,7 @@ def run_phase5(input_epub: str, output_epub: str, report: PipelineReport, langua
         input_epub: Path to input EPUB
         output_epub: Path to output EPUB
         report: Pipeline report to update
-        language: Language for typography rules ("en" or "it")
+        language: Language for typography rules ("en", "it", "fr" or "es")
     
     Returns:
         True if successful, False otherwise

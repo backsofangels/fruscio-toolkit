@@ -19,7 +19,7 @@ The steps run in the order `0, R, L, 1, 2, 3, 4, 5, 6, 7`, and a final repair pa
 | 2 | Marks up headings | Yes |
 | 3 | Splits files at chapter boundaries. Off by default | Yes |
 | 4 | Rebuilds the table of contents, as `nav.xhtml` and the NCX | Yes |
-| 5 | Typography, with extra rules for Italian | Yes |
+| 5 | Typography, with extra rules for Italian, French and Spanish | Yes |
 | 6 | Rewrites the styles into one stylesheet | Yes |
 | 7 | Checks the result. Optional epubcheck | No |
 
@@ -41,4 +41,30 @@ The Fruscio reader names a page after the contents entry of its file, so a book 
 
 ## Language
 
-The **Book language** option picks the typography rules (Italian or English). It also fills `dc:language` when the book has none or `UND`. A valid language is never overwritten.
+The **Book language** option picks the typography rules. It also fills `dc:language` when the book has none or `UND`. A valid language is never overwritten.
+
+| Language | What step 5 does |
+|----------|------------------|
+| English | What `se typogrify` does, and nothing more |
+| Italian | `"text"` becomes `«text»`. A space before `?`, `!`, `:` or `;` becomes a no-break space |
+| French | `"text"` becomes `«` and `»` with a no-break space inside. A space before `;`, `!` or `?` becomes a narrow no-break space, and one before `:` a no-break space |
+| Spanish | `"text"` becomes `«text»`. Nothing else: `¿` and `¡` are never added |
+
+Only spaces that are already there are changed. A quote is paired only when the character just inside each quote is not a space, so the gap between two quoted passages is never taken for one.
+
+## Compare before and after
+
+Each fixed book has a **Compare cover and contents** panel. It shows the cover and the first twelve contents entries of your file next to the same for the result, and how many entries there are in all. It reads the book when you open the panel.
+
+## Save as EPUB 2
+
+By default the result is EPUB 3. **Save as EPUB 2** writes EPUB 2.0.1 instead, for a reader that cannot open EPUB 3. For `wild.epub` the result is `wild_clean_epub2.epub`.
+
+The conversion runs after every repair, because the repairs upgrade to EPUB 3, and the text guard checks it like any other step: if it changed the text, the book stays EPUB 3 and the card says so. What changes:
+
+- The package is version 2.0, with the cover named by `<meta name="cover">` and the contents in the NCX. `nav.xhtml` leaves the package unless it is a page of the spine.
+- Roles and sort names go back to `opf:role` and `opf:file-as`.
+- Pages get the XHTML 1.1 doctype. HTML5 elements such as `section` become `div`, and the old name is kept as a class so the styles still match. Bare text and links inside a body or a quote are wrapped in a `div`.
+- `epub:type`, `role`, `aria-*`, `data-*` and `lang` are removed.
+
+What is lost is what EPUB 2 cannot say: semantics in `epub:type`, accessibility attributes and the HTML5 elements. The text is the same. On the three books the project tests against, the EPUB 2 result has no epubcheck messages.

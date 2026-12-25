@@ -21,7 +21,7 @@ It only works with what the EPUB already contains: it does not rebuild italics, 
 | 2 | Semantic headings (`se semanticate`, 6-pass fallback) | yes |
 | 3 | Spine realignment (`se split-file`), only with `--realign-spine` | yes |
 | 4 | TOC rebuild: NCX and `nav.xhtml`, depth limited to 3 levels (`--toc-depth`), numbered titles tidied, footnote numbers removed | yes |
-| 5 | Typography (`se typogrify`, plus Italian rules) | yes |
+| 5 | Typography (`se typogrify`, plus Italian, French and Spanish rules) | yes |
 | 6 | CSS rewrite (one stylesheet) | yes |
 | 7 | Validation: `se lint`, optional epubcheck, F1 against a ground-truth TOC | no |
 
@@ -31,7 +31,9 @@ On the three reference books (`tests/test_real_books.py`) the result has 0 epubc
 
 **Online lookup** (opt-in): fills what a book lacks (cover, language when missing or `UND`, publisher, author) from Open Library. It sends title and author to openlibrary.org and matches can be wrong, so a value the book already has is never replaced; differences are listed as suggestions in the report. A second option also replaces a different author.
 
-**CBZ**: pages bigger than the device screen are resized and re-encoded as JPEG quality 85 (or WebP quality 80); pages are stored in natural order. Example: a 942 MB comic became 68 MB (JPEG) or 48 MB (WebP). Device profile: Nexus 7 (800x1280).
+**EPUB 2** (opt-in): the result is EPUB 3 unless you tick Save as EPUB 2, which converts it last (`fruscio_toolkit/epub2.py`) under the same text guard. On the three reference books the EPUB 2 result has 0 epubcheck messages.
+
+**CBZ and CBR**: pages bigger than the device screen are resized and re-encoded as JPEG quality 85 (or WebP quality 80); pages are stored in natural order. Example: a 942 MB comic became 68 MB (JPEG) or 48 MB (WebP). Screen profiles are generic resolutions (720x1280, 800x1280, 1080x1920, 1200x1920, 1536x2048, 1600x2560); the default is 800x1280. A CBR is unpacked with 7-Zip, UnRAR or bsdtar (the `tar.exe` of Windows 10 and later is one); many `.cbr` files are ZIPs and need nothing. The page tells you, before you run, how many pages are bigger than the chosen screen.
 
 ## Install
 
@@ -57,7 +59,7 @@ python main.py --serve
 
 ## Use
 
-Pick a job: **Fix books**, **Shrink comics** or **Check books**. Add up to 50 files at a time, run, and download each result or all of them as a zip. Originals are never touched. `--port` picks the port; the default is any free one.
+Pick a job: **Fix books**, **Shrink comics**, **Convert** (an EPUB comic to a CBZ) or **Check books**. Add up to 50 files at a time (each is uploaded when you add it; drag or use Move up and Move down to set the order), run, and download each result or all of them as a zip. Originals are never touched. **Clear results** deletes the results and uploaded copies without stopping the server. Each fixed book has a panel that compares the cover and the contents before and after. The port is 8737 when free (otherwise any free one), so the browser keeps your saved options between runs; `--port` picks another. The online lookup is never remembered.
 
 The page uploads a copy of each file to a server that listens on `127.0.0.1` only, behind a random token in the address. The copies are deleted when you stop the server. Standard library only, no extra install.
 
@@ -78,7 +80,9 @@ fruscio-toolkit/
 │   ├── conformance.py            # step R: checks and lossless repairs, EPUB 3 upgrade
 │   ├── reflow.py                 # step L: paragraphs, page numbers, chapter files
 │   ├── online.py                 # Open Library lookup
-│   ├── cbz.py                    # resize and re-encode CBZ for a device
+│   ├── cbz.py                    # resize and re-encode CBZ for a screen; unpacks CBR
+│   ├── epub2.py                  # EPUB 3 to EPUB 2.0.1 (--epub2)
+│   ├── preview.py                # cover and contents for the before/after panel
 │   ├── web.py                    # the local server (uploads, runs, downloads)
 │   ├── web/                      # the page: index.html, style.css, app.js
 │   ├── audit.py                  # the Check books job

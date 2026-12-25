@@ -1,6 +1,6 @@
 # Fruscio Toolkit
 
-Local web page (`fruscio-toolkit --serve`) that brings badly made EPUBs to EPUB 3, works on many books at once and optimizes CBZ for a device. Made for the Fruscio reader (Android), works on its own. The page is the only user interface; `main.py` is the engine it runs, one subprocess per book. Docs: `README.md` and `wiki/`.
+Local web page (`fruscio-toolkit --serve`) that brings badly made EPUBs to EPUB 3, works on many books at once and optimizes CBZ and CBR comics, and converts EPUB comics to CBZ for a screen. Made for the Fruscio reader (Android), works on its own. The page is the only user interface; `main.py` is the engine it runs, one subprocess per book. Docs: `README.md` and `wiki/`.
 
 ## Commands
 
@@ -17,13 +17,13 @@ Python 3.10+. Use the project venv (`.venv`). `epubcheck` needs Java. Slow real-
 
 - `main.py`: the engine, runs the steps in order. Not documented for end users; the web page builds its arguments.
 - `fruscio_toolkit/conformance.py`: step R (checks, lossless repairs, EPUB 3 upgrade, `TextGuard`).
-- `fruscio_toolkit/reflow.py`: step L. `online.py`: `--online`. `cbz.py`: `--cbz`. `web.py` + `web/`: `--serve` (stdlib server, plain HTML/CSS/JS, one subprocess of `main.py` per book; its `Run.fix` and `Run.shrink` build the arguments, keep them in step with `main.py`). `audit.py`: `audit_file`, used by the Check books job. `wiki/`: Astro docs site (GitHub Pages, `cd wiki && npm ci && npm run build`); matches the Fruscio reader's site (the reader is called Fruscio there), same fonts and colours. `debug_report.py`: `--debug`.
+- `fruscio_toolkit/reflow.py`: step L. `online.py`: `--online`. `cbz.py`: `--cbz` (also unpacks `.cbr` with 7-Zip, UnRAR or bsdtar). `epub2.py`: `--epub2`. `preview.py`: cover and contents for the page's before/after view. `web.py` + `web/`: `--serve` (stdlib server, plain HTML/CSS/JS, one subprocess of `main.py` per book; its `Run.fix` and `Run.shrink` build the arguments, keep them in step with `main.py`). `audit.py`: `audit_file`, used by the Check books job. `wiki/`: Astro docs site (GitHub Pages, `cd wiki && npm ci && npm run build`); matches the Fruscio reader's site (the reader is called Fruscio there), same fonts and colours. `debug_report.py`: `--debug`.
 - `fruscio_toolkit/pipeline/phase0.py` ... `phase7.py`: the numbered steps. `core/`: models, ZIP/EPUB utilities, file manager, SE tool wrapper.
 - Default order: `0,R,L,1,2,3,4,5,6,7`, then a final R pass (`Z`) because later steps can drop anchors links still use. Step 3 needs `--realign-spine`; `O` (online) runs after R only with `--online`.
 
 ## Rules
 
-- Output is EPUB 3.
+- Output is EPUB 3, or EPUB 2.0.1 with `--epub2` (`epub2.py`, run after the final R pass and under the same text guard; the three reference books must give 0 epubcheck messages in both).
 - Text guard: every step output is compared with the previous one by letters and digits of the spine documents. A step that changes the text is discarded with a warning. Step 1 is the exception (removes boilerplate); step L rebases and checks per file. Never weaken the guard to make a step pass.
 - Only work with what the EPUB contains: do not reconstruct italics, dialogues or notes. No PDF handling (step L is for EPUBs already converted from PDF).
 - `--online` only fills what is missing; a value the book has is never replaced, except the author with `--online-replace`. Network errors are warnings, never failures. Tests use a fake network (`fetch` is injectable), never the real one.

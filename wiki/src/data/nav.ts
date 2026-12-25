@@ -7,6 +7,7 @@ export const pages = [
   { path: 'web-page', title: 'The web page' },
   { path: 'fix-epub', title: 'Fix an EPUB' },
   { path: 'comics', title: 'Shrink comics' },
+  { path: 'convert', title: 'Convert' },
   { path: 'check-books', title: 'Check books' },
   { path: 'online', title: 'Fill in details online' },
   { path: 'how-it-works', title: 'How it works in depth' },

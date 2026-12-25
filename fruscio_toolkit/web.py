@@ -10,6 +10,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -19,10 +20,11 @@ import webbrowser
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 from .audit import audit_file
 
+PREFERRED_PORT = 8737
 MAIN = Path(__file__).resolve().parent.parent / "main.py"
 STATIC = Path(__file__).resolve().parent / "web"
 MAX_FILES = 50
@@ -32,7 +34,7 @@ STEPS = {"0": "Look at the book", "R": "Repair the structure", "L": "Rebuild par
          "2": "Find the headings", "3": "Split into chapter files", "4": "Rebuild the contents", "5": "Fix typography",
          "6": "Tidy the styles", "7": "Check the result", "O": "Look up details online"}
 TROUBLE = re.compile(r"fail|could not|error|timed out|discard|unreachable|refus", re.I)
-JOBS = {"epub": (".epub",), "cbz": (".cbz",), "check": (".epub",)}
+JOBS = {"epub": (".epub",), "cbz": (".cbz", ".cbr"), "convert": (".epub",), "check": (".epub",)}
 
 
 def clean_name(name: str) -> str:
@@ -44,6 +46,7 @@ def clean_error(text: str, root: Path) -> str:
     """An error for the page: plain words, no path of the temp folder."""
     if "Not a valid EPUB" in text or "not a zip file" in text or "BadZipFile" in text:
         return "This file is not a valid EPUB." if ".epub" in text.lower() else "This file is not a valid ZIP archive."
+    text = re.sub(r"^.+?: failed: ", "", text.strip())  # the engine's "book.cbr: failed: reason" line
     return re.sub(r"\s+", " ", text.replace(str(root), "").replace("Error: ", "")).strip() or "This file could not be processed."
 
 
@@ -74,11 +77,14 @@ class Run:
         self.stop = False
         self.proc = None
         self.files = [{"name": n, "state": "queued", "steps": [], "notes": [], "output": None, "report": False,
-                       "seconds": None, "src": src} for n, src in books]
+                       "seconds": None, "src": src, "upload": uid, "size": os.path.getsize(src)} for n, src, uid in books]
         threading.Thread(target=self.work, daemon=True).start()
 
+    def finished(self) -> bool:
+        return all(f["state"] not in ("queued", "running") for f in self.files)
+
     def public(self) -> dict:
-        return {"id": self.rid, "job": self.job, "finished": all(f["state"] not in ("queued", "running") for f in self.files),
+        return {"id": self.rid, "job": self.job, "finished": self.finished(),
                 "files": [{k: v for k, v in f.items() if k != "src"} for f in self.files]}
 
     def stop_now(self):
@@ -94,12 +100,20 @@ class Run:
             f["state"] = "running"
             started = time.time()
             try:
-                {"epub": self.fix, "cbz": self.shrink, "check": self.check}[self.job](i, f)
+                {"epub": self.fix, "cbz": self.shrink, "convert": self.convert, "check": self.check}[self.job](i, f)
             except Exception as e:  # one bad book must not end the run
                 f["state"], f["error"] = "failed", clean_error(str(e), self.root)
             f["seconds"] = round(time.time() - started, 1)
             if self.stop and f["state"] == "running":
                 f["state"] = "stopped"
+
+    def interrupted(self, i, f) -> bool:
+        """True when Stop ended this book half way: its output folder is deleted, nothing is offered, the upload stays."""
+        if not f.pop("interrupted", False):
+            return False
+        shutil.rmtree(self.root / "out" / str(i), ignore_errors=True)
+        f["state"], f["output"], f["report"] = "stopped", None, False
+        return True
 
     def close_steps(self, f):
         now = time.time()
@@ -125,14 +139,16 @@ class Run:
         code = self.proc.wait()
         self.proc.stdout.close()
         self.proc = None
+        if code != 0 and self.stop:
+            f["interrupted"] = True  # Stop ended this book half way: it leaves no file
         if code != 0 and not self.stop:
             f["state"], f["error"] = "failed", clean_error(next((l for l in reversed(lines) if l.strip()), f"exit code {code}"), self.root)
 
     def fix(self, i, f):
         out_dir = self.root / "out" / str(i)
         out_dir.mkdir(parents=True, exist_ok=True)
-        target = out_dir / f"{Path(f['name']).stem}_clean.epub"
         o = self.options
+        target = out_dir / f"{Path(f['name']).stem}_clean{'_epub2' if o.get('epub2') else ''}.epub"
         args = [f["src"], "--output", str(target), "--debug", "-v"]
         if o.get("lang"):
             args += ["--lang", o["lang"]]
@@ -146,6 +162,8 @@ class Run:
             args.append("--online")
         if o.get("validate"):
             args.append("--validate")
+        if o.get("epub2"):
+            args.append("--epub2")
         info = {}
         for line in self.execute(f, args):
             if m := re.match(r"Running Phase (\d)", line):
@@ -161,6 +179,8 @@ class Run:
             elif m := re.match(r"\s+(Original|Rebuilt) TOC entries: (\d+)", line):
                 info[m[1]] = int(m[2])
         self.close_steps(f)
+        if self.interrupted(i, f):
+            return
         if f["state"] == "failed" or not target.exists():
             f["state"] = "stopped" if self.stop else "failed"
             return
@@ -176,8 +196,8 @@ class Run:
         out_dir.mkdir(parents=True, exist_ok=True)
         o = self.options
         webp = bool(o.get("webp"))
-        target = out_dir / f"{Path(f['name']).stem}_{o.get('device') or 'nexus7'}{'_webp' if webp else ''}.cbz"
-        args = ["--cbz", f["src"], "--output", str(target), "--device", o.get("device") or "nexus7"] + (["--webp"] if webp else [])
+        target = out_dir / f"{Path(f['name']).stem}_{o.get('device') or '800x1280'}{'_webp' if webp else ''}.cbz"
+        args = ["--cbz", f["src"], "--output", str(target), "--device", o.get("device") or "800x1280"] + (["--webp"] if webp else [])
         self.step(f, "pages", "Resize and re-encode the pages")
         for line in self.execute(f, args):
             if m := re.search(r"(\d+) pages, (\d+) resized, ([\d.]+) MB -> ([\d.]+) MB", line):
@@ -185,6 +205,8 @@ class Run:
             elif "!" in line:
                 f["notes"].append(line.strip(" !"))
         self.close_steps(f)
+        if self.interrupted(i, f):
+            return
         if f["state"] == "failed":
             return
         if not target.exists():
@@ -193,11 +215,49 @@ class Run:
         f["output"] = target.name
         f["state"] = "warn" if f["notes"] else "done"
 
+    def convert(self, i, f):
+        out_dir = self.root / "out" / str(i)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        target = out_dir / f"{Path(f['name']).stem}.cbz"
+        self.step(f, "pages", "Take the pictures in reading order")
+        for line in self.execute(f, ["--epub-to-cbz", f["src"], "--output", str(target)]):
+            if m := re.search(r"(\d+) pages, ([\d.]+) MB -> ([\d.]+) MB", line):
+                f["before"], f["after"] = {"size": float(m[2]), "pages": int(m[1])}, {"size": float(m[3]), "pages": int(m[1])}
+        self.close_steps(f)
+        if self.interrupted(i, f):
+            return
+        if f["state"] == "failed":
+            return
+        if not target.exists():
+            f["state"] = "stopped" if self.stop else "failed"
+            return
+        f["output"], f["state"] = target.name, "done"
+
     def check(self, i, f):
         row = audit_file(Path(f["src"]), Path(f["src"]).parent)
         f["audit"] = {"level": int(row.level), "severity": row.severity, "quality": row.markup_quality, "spine": row.spine_items,
                       "contents": row.original_toc_entries, "headings": row.semantic_headings, "errors": row.errors}
         f["state"] = "warn" if row.errors or int(row.level) == 0 else "done"
+
+
+def estimate(src: Path, device: str = "", webp: bool = False) -> dict:
+    """Pages over each screen and the estimated size for one; {} when it cannot say (no Pillow, a RAR, a broken archive)."""
+    try:
+        from .cbz import DEFAULT_DEVICE, DEVICES, estimate_cbz
+        return estimate_cbz(str(src), device if device in DEVICES else DEFAULT_DEVICE, webp)
+    except Exception:
+        return {}
+
+
+def sample(src: Path, device: str = "", webp: bool = False):
+    """(bytes, mime type) of a resized sample page, or None."""
+    try:
+        from .cbz import DEFAULT_DEVICE, DEVICES, sample_page
+        from .preview import _kind
+        data = sample_page(str(src), device if device in DEVICES else DEFAULT_DEVICE, webp)
+        return (data, _kind(data)) if data and _kind(data) else None
+    except Exception:
+        return None
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -239,9 +299,38 @@ class Handler(BaseHTTPRequestHandler):
         if m := re.fullmatch(r"api/run/(\w+)", path):
             run = s.runs.get(m[1])
             return self.json(run.public()) if run else self.reply(404, b"{}")
+        if m := re.fullmatch(r"api/(estimate|sample)/(\w+)", path):
+            src = s.uploads.get(m[2])
+            q = parse_qs(urlsplit(self.path).query)
+            args = (q.get("device", [""])[0], q.get("webp", ["0"])[0] == "1")
+            if not src:
+                return self.reply(404, b"{}")
+            if m[1] == "estimate":
+                return self.json(estimate(src, *args))
+            found = sample(src, *args)
+            return self.reply(200, found[0], found[1], {"X-Content-Type-Options": "nosniff"}) if found else self.reply(404, b"{}")
+        if m := re.fullmatch(r"api/preview/(\w+)/(\d+)", path):
+            pair = self.versions(*m.groups())
+            if not pair:
+                return self.reply(404, b"{}")
+            from .preview import summary
+            return self.json({"before": summary(pair[0]), "after": summary(pair[1])})
+        if m := re.fullmatch(r"files/(\w+)/(\d+)/cover/(before|after)", path):
+            pair = self.versions(m[1], m[2])
+            from .preview import cover_of
+            found = cover_of(pair[m[3] == "after"]) if pair else None
+            if not found:
+                return self.reply(404, b"{}")
+            return self.reply(200, found[0], found[1], {"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'"})
         if m := re.fullmatch(r"files/(\w+)/(all\.zip|\d+)(/report)?", path):
             return self.download(*m.groups())
         self.static(path)  # style.css, app.js: next to index.html, so the page also opens as a plain file
+
+    def versions(self, rid, i):
+        """(the book as uploaded, the fixed book) for one finished fix, or None."""
+        run = self.server.runs.get(rid)
+        f = run.files[int(i)] if run and run.job == "epub" and int(i) < len(run.files) else None
+        return (f["src"], str(run.root / "out" / i / f["output"])) if f and f["output"] else None
 
     def static(self, name):
         f = (STATIC / name).resolve()
@@ -288,21 +377,32 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(404, b"{}") if path is not None else None
         s = self.server
         name = clean_name(self.headers.get("X-Name", ""))
-        if not name.lower().endswith((".epub", ".cbz")):
-            return self.json({"error": "Only .epub and .cbz files can be added."}, 400)
+        if not name.lower().endswith((".epub", ".cbz", ".cbr")):
+            return self.json({"error": "Only .epub, .cbz and .cbr files can be added."}, 400)
+        left = int(self.headers.get("Content-Length") or 0)
+        if left <= 0:
+            return self.json({"error": "This file is empty."}, 400)
         with s.lock:
             s.counter += 1
             n = s.counter
         dest = s.root / "up" / str(n) / name
         dest.parent.mkdir(parents=True)
-        left = int(self.headers.get("Content-Length") or 0)
-        with open(dest, "wb") as fh:
-            while left > 0:
-                chunk = self.rfile.read(min(1 << 20, left))
-                if not chunk:
-                    break
-                fh.write(chunk)
-                left -= len(chunk)
+        try:
+            with open(dest, "wb") as fh:
+                while left > 0:
+                    chunk = self.rfile.read(min(1 << 20, left))
+                    if not chunk:
+                        break
+                    fh.write(chunk)
+                    left -= len(chunk)
+        except OSError:
+            left = -1
+        if left != 0:  # the connection dropped or the disk filled: a partial file is never registered
+            shutil.rmtree(dest.parent, ignore_errors=True)
+            try:
+                return self.json({"error": "The upload was cut off. Try again."}, 400)
+            except OSError:
+                return
         s.uploads[str(n)] = dest
         self.json({"id": str(n), "name": name, "size": dest.stat().st_size})
 
@@ -318,12 +418,23 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json({"error": "Add at least one file."}, 400)
             if len(ids) > MAX_FILES:
                 return self.json({"error": f"You can add up to {MAX_FILES} files at a time."}, 400)
-            books = [(s.uploads[i].name, str(s.uploads[i])) for i in ids if i in s.uploads]
-            if any(not n.lower().endswith(JOBS[job]) for n, _ in books):
+            books = [(s.uploads[i].name, str(s.uploads[i]), i) for i in ids if i in s.uploads]
+            if any(not n.lower().endswith(JOBS[job]) for n, _, _ in books):
                 return self.json({"error": f"This job takes {JOBS[job][0]} files only."}, 400)
             rid = secrets.token_hex(4)
             s.runs[rid] = Run(rid, job, books, body.get("options") or {}, s.root / "runs" / rid)
             return self.json({"id": rid})
+        if path == "api/remove":
+            s.drop_upload(str(self.read_json().get("id")))
+            return self.json({})
+        if path == "api/clear":
+            body = self.read_json()
+            run = s.runs.get(str(body.get("run")))
+            if run and not run.finished():
+                return self.json({"error": "Wait for the run to finish, or stop it, before clearing."}, 409)
+            if run:
+                s.forget(run, {str(i) for i in body.get("keep", [])})
+            return self.json({})
         if m := re.fullmatch(r"api/run/(\w+)/stop", path):
             if run := s.runs.get(m[1]):
                 run.stop_now()
@@ -333,6 +444,7 @@ class Handler(BaseHTTPRequestHandler):
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
+    allow_reuse_address = os.name != "nt"  # on Windows this flag lets a second server share a busy port, and requests go to either
 
     def __init__(self, port: int):
         super().__init__(("127.0.0.1", port), Handler)
@@ -341,13 +453,35 @@ class Server(ThreadingHTTPServer):
         self.root = Path(self.tmp.name)
         self.runs, self.uploads, self.counter, self.lock = {}, {}, 0, threading.Lock()
 
+    def drop_upload(self, uid: str) -> None:
+        """Delete an uploaded file, unless a run that has not finished still reads it."""
+        path = self.uploads.get(uid)
+        if path and not any(f["src"] == str(path) and f["state"] in ("queued", "running") for r in self.runs.values() for f in r.files):
+            self.uploads.pop(uid)
+            shutil.rmtree(path.parent, ignore_errors=True)
+
+    def forget(self, run: "Run", keep: set = frozenset()) -> None:
+        """Delete a finished run: its results, its report and the uploads it read, except those still in the page's list."""
+        srcs = {f["src"] for f in run.files}
+        for uid, path in list(self.uploads.items()):
+            if str(path) in srcs and uid not in keep:
+                self.drop_upload(uid)
+        shutil.rmtree(run.root, ignore_errors=True)
+        self.runs.pop(run.rid, None)
+
     @property
     def url(self):
         return f"http://127.0.0.1:{self.server_address[1]}/{self.token}/"
 
 
 def run_web(port: int = 0, open_browser: bool = True) -> None:
-    server = Server(port)
+    if port:
+        server = Server(port)
+    else:
+        try:
+            server = Server(PREFERRED_PORT)  # a steady address, so the browser keeps the saved options
+        except OSError:
+            server = Server(0)
     print(f"Fruscio Toolkit is running at {server.url}\nPress Ctrl+C to stop. Uploads and results are deleted on exit.")
     if open_browser:
         webbrowser.open(server.url)

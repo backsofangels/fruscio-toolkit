@@ -12,7 +12,8 @@
     <h1 class="brand">Fruscio Toolkit</h1>
     <form class="jobs" aria-label="Jobs">
       <label class="job"><input type="radio" name="job" value="epub" checked><span class="job-name">Fix books</span><span class="job-hint">EPUB</span></label>
-      <label class="job"><input type="radio" name="job" value="cbz"><span class="job-name">Shrink comics</span><span class="job-hint">CBZ</span></label>
+      <label class="job"><input type="radio" name="job" value="cbz"><span class="job-name">Shrink comics</span><span class="job-hint">CBZ, CBR</span></label>
+      <label class="job"><input type="radio" name="job" value="convert"><span class="job-name">Convert</span><span class="job-hint">EPUB to CBZ</span></label>
       <label class="job"><input type="radio" name="job" value="check"><span class="job-name">Check books</span><span class="job-hint">EPUB</span></label>
     </form>
     <p class="shelf-note">Runs on this computer. Files you add are deleted when you close it.</p>
@@ -38,8 +39,10 @@
               <option value="">Keep what the book says</option>
               <option value="it">Italian</option>
               <option value="en">English</option>
+              <option value="fr">French</option>
+              <option value="es">Spanish</option>
             </select>
-            <span class="help">Fills the language only when the book has none.</span>
+            <span class="help">Fills the language only when the book has none. Also sets the quotes and the spaces before punctuation: Italian, French and Spanish have their own rules.</span>
           </label>
           <label class="field"><span class="label">Contents levels</span>
             <input type="number" name="depth" value="3" min="0" max="9" inputmode="numeric">
@@ -51,22 +54,35 @@
             <span class="help warn-help">A wrong match overwrites a correct author.</span></label>
           <label class="check"><input type="checkbox" name="validate"><span class="label">Check the result with epubcheck</span>
             <span class="help">Needs Java.</span></label>
+          <label class="check"><input type="checkbox" name="epub2"><span class="label">Save as EPUB 2</span>
+            <span class="help">For readers that cannot open EPUB 3. The text stays the same; some EPUB 3 features are lost.</span></label>
         </fieldset>
         <fieldset data-job="cbz" hidden>
           <legend>Options</legend>
-          <label class="field"><span class="label">Device</span>
-            <select name="device"><option value="nexus7">Nexus 7, 800 by 1280</option></select>
-            <span class="help">Pages bigger than the screen are shrunk. Smaller pages stay as they are.</span>
+          <label class="field"><span class="label">Screen</span>
+            <select name="device">
+              <option value="720x1280">720 by 1280: phone or small tablet</option>
+              <option value="800x1280" selected>800 by 1280: 7-inch tablet</option>
+              <option value="1080x1920">1080 by 1920: full HD phone or 8-inch tablet</option>
+              <option value="1200x1920">1200 by 1920: 10-inch tablet</option>
+              <option value="1536x2048">1536 by 2048: 4:3 tablet</option>
+              <option value="1600x2560">1600 by 2560: high-resolution 10-inch tablet</option>
+            </select>
+            <span class="help">Pages bigger than this screen are shrunk. Smaller pages stay as they are. Pick the resolution closest to yours.</span>
           </label>
           <label class="check"><input type="checkbox" name="webp"><span class="label">Smaller files (WebP)</span>
             <span class="help">About a third smaller than JPEG. Your reader must support WebP.</span></label>
+        </fieldset>
+        <fieldset data-job="convert" hidden>
+          <legend>Options</legend>
+          <p class="help flat">Turns an EPUB comic into a CBZ with the same pictures, in reading order. Text and layout are left out. To make the pages smaller for a screen, shrink the CBZ afterwards.</p>
         </fieldset>
         <fieldset data-job="check" hidden>
           <legend>Options</legend>
           <p class="help flat">Checking reads each book and changes nothing.</p>
         </fieldset>
         <div class="actions">
-          <button type="submit" class="btn btn-primary" id="go">Fix book</button>
+          <button type="submit" class="btn btn-primary" id="go">Fix books</button>
           <button type="button" class="btn btn-quiet" id="stop" hidden>Stop</button>
         </div>
       </form>
@@ -76,14 +92,16 @@
       <p class="sr" id="status" role="status"></p>
       <h2 id="cards-title">Repair cards</h2>
       <article class="repair ghost" id="empty">
-        <header class="repair-head"><h3 class="repair-name">Book name</h3><span class="repair-time">&mdash;</span></header>
+        <header class="repair-head"><h3 class="repair-name" id="ghost-name">Book name</h3><span class="repair-time">&mdash;</span></header>
         <table class="condition"><thead><tr><th>Condition</th><th>Before</th><th>After</th></tr></thead>
-          <tbody><tr><th scope="row">Problems found</th><td>&mdash;</td><td>&mdash;</td></tr><tr><th scope="row">Contents entries</th><td>&mdash;</td><td>&mdash;</td></tr></tbody></table>
+          <tbody><tr><th scope="row" id="ghost-row1">Problems found</th><td>&mdash;</td><td>&mdash;</td></tr><tr><th scope="row" id="ghost-row2">Contents entries</th><td>&mdash;</td><td>&mdash;</td></tr></tbody></table>
         <ul class="ghost-steps" aria-hidden="true"><li></li><li></li><li></li><li></li></ul>
-        <p class="slot">No book yet. Pick one to start.</p>
+        <p class="slot" id="ghost-slot">No book yet. Pick one to start.</p>
       </article>
       <div id="results"></div>
       <div class="all" id="all" hidden><a class="btn btn-quiet" id="all-link" href="#">Download all</a></div>
+      <div class="all" id="clear-box" hidden><button type="button" class="btn btn-quiet" id="clear">Clear results</button>
+        <span class="help">Deletes the results from this computer. Download what you want first.</span></div>
     </section>
   </main>
 </div>

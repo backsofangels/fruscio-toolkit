@@ -56,11 +56,29 @@ h2 { font: 700 1.5rem/1.25 var(--serif); margin: 0 0 0.75rem; }
 .drop.over { background: var(--card-2); }
 .drop-hint { color: var(--graphite); font-size: 0.9375rem; }
 .files { list-style: none; margin: 0.75rem 0 0; padding: 0; display: grid; gap: 0.25rem; }
-.files li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.5rem; align-items: center; padding: 0.25rem 0; border-bottom: 1px solid var(--rule); font-size: 0.9375rem; }
-.files .name { font-family: var(--typed); font-size: 0.8125rem; overflow-wrap: anywhere; }
+.files li { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name name" "meta actions" "thumb thumb" "bar bar"; gap: 0.125rem 0.75rem; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid var(--rule); font-size: 0.9375rem; }
+.files .name { grid-area: name; font-family: var(--typed); font-size: 0.8125rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .files .size { color: var(--graphite); font-size: 0.8125rem; }
 .files .up { color: var(--ink); font-size: 0.8125rem; font-weight: 600; }
-.files .rm { appearance: none; border: 0; background: none; color: var(--ink); font: inherit; font-size: 0.8125rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 0.25rem; }
+.files .rm, .files .mv { appearance: none; border: 0; background: none; color: var(--ink); font: inherit; font-size: 0.8125rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 0.5rem 0.375rem; min-height: 2.25rem; }
+.files .mv:disabled { color: var(--graphite); opacity: 0.5; cursor: default; text-decoration: none; }
+.files li { cursor: grab; }
+.files li.over { background: var(--card-2); border-bottom-color: var(--ink); }
+.files li.bad { border-bottom-color: var(--stamp); }
+.files .fail { color: var(--stamp); font-size: 0.8125rem; font-weight: 600; }
+.files .thumb { grid-area: thumb; max-height: 9rem; max-width: 100%; justify-self: start; border: 1px solid var(--edge); margin: 0.375rem 0 0.125rem; background: var(--card-2); }
+.files .meta { grid-area: meta; display: flex; flex-wrap: wrap; gap: 0 0.75rem; min-width: 0; }
+.files .estimate { color: var(--graphite); font-size: 0.8125rem; }
+.files .bar { grid-area: bar; display: block; height: 0.25rem; background: var(--rule); border-radius: 2px; overflow: hidden; margin-top: 0.25rem; }
+.files .bar i { display: block; height: 100%; background: var(--ink); transition: width 0.15s linear; }
+.row-actions { grid-area: actions; display: flex; gap: 0.125rem; justify-self: end; }
+.all { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.75rem; }
+.compare { margin-top: 0.875rem; border-top: 1px solid var(--rule); padding-top: 0.625rem; }
+.compare summary { cursor: pointer; font: 600 0.9375rem var(--sans); min-height: 2.25rem; display: flex; align-items: center; }
+.sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; margin-top: 0.5rem; }
+.side h4 { font: 700 0.75rem var(--sans); text-transform: uppercase; letter-spacing: 0.06em; color: var(--graphite); margin: 0 0 0.5rem; }
+.cover { display: block; max-height: 12rem; max-width: 100%; border: 1px solid var(--edge); margin-bottom: 0.5rem; background: var(--card-2); }
+.toc { margin: 0.375rem 0; padding-left: 1.25rem; font-size: 0.875rem; overflow-wrap: anywhere; }
 .count { margin: 0.5rem 0 0; font-size: 0.8125rem; color: var(--graphite); }
 .field-error { margin: 0.5rem 0 0; color: var(--stamp); font-weight: 600; font-size: 0.9375rem; }
 

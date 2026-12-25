@@ -77,6 +77,8 @@ def write_debug_report(input_epub: str, output_epub: str, report, dest_dir: Path
 
     lines += ["", "## Conformance problems (input -> output)"]
     before, after = Counter(p.rule for p in check_epub(input_epub)), Counter(p.rule for p in check_epub(output_epub))
+    if (Book(output_epub).version() or "").startswith("2"):  # an EPUB 2 output was asked for: the EPUB 3 rules do not apply to it
+        after = Counter({r: n for r, n in after.items() if not r.startswith("epub3.")})
     for rule in sorted(set(before) | set(after)):
         lines.append(f"{rule}: {before[rule]} -> {after[rule]}")
     if not before and not after:

@@ -35,7 +35,7 @@ Stamps: "Done" · "Done with warnings" · "Stopped" · "Failed"
 Results: "Ready: wild_clean.epub. Your original file was not touched." · "942 MB to 68 MB" · "Report: reports/wild_debug.txt"
 Warnings: "The text changed in Clean the markup, so that step was undone." · "Open Library was unreachable. The book was fixed without online details."
 Errors: "This file is not a valid EPUB." · "Could not read the folder."
-CBZ options: "Device" ("Nexus 7, 800 by 1280") · "Smaller files (WebP)" (help: "About a third smaller than JPEG. Your reader must support WebP.")
+CBZ options: "Screen" (six generic resolutions, default 800 by 1280) · "Smaller files (WebP)" (help: "About a third smaller than JPEG. Your reader must support WebP.")
 Check books legend: "0 has errors, 1 valid, 2 real contents, 3 real paragraphs too."
 
 ## Open decisions

@@ -10,7 +10,7 @@ Usage:
     python main.py around-the-world.epub --output <path>
     python main.py around-the-world.epub --realign-spine
     python main.py around-the-world.epub --lang it
-    python main.py around-the-world.epub --epub2-compat
+    python main.py around-the-world.epub --epub2
     python main.py around-the-world.epub --validate
     python main.py around-the-world.epub --in-place
 """
@@ -96,14 +96,14 @@ def main():
     parser.add_argument(
         "--lang",
         default=None,
-        choices=["en", "it"],
+        choices=["en", "it", "fr", "es"],
         help="Book language: typography rules (default: en) and dc:language when the book has none or UND"
     )
     
     parser.add_argument(
-        "--epub2-compat",
+        "--epub2",
         action="store_true",
-        help="Output EPUB 2.0 compatible format"
+        help="Write EPUB 2.0.1 instead of EPUB 3, for readers that cannot open EPUB 3 (default: EPUB 3)"
     )
     
     parser.add_argument(
@@ -163,7 +163,7 @@ def main():
         "--port",
         type=int,
         default=0,
-        help="With --serve: port to listen on (default: any free port)"
+        help="With --serve: port to listen on (default: 8737, or any free port when that one is taken)"
     )
 
     parser.add_argument(
@@ -175,6 +175,13 @@ def main():
     )
 
     parser.add_argument(
+        "--epub-to-cbz",
+        default=None,
+        metavar="PATH",
+        help="Convert an EPUB comic to a CBZ with the same pictures, in reading order. Output: --output (default: <name>.cbz)"
+    )
+
+    parser.add_argument(
         "--webp",
         action="store_true",
         help="With --cbz: re-encode resized pages as WebP (smaller; the reader must support it)"
@@ -182,8 +189,8 @@ def main():
 
     parser.add_argument(
         "--device",
-        default="nexus7",
-        help="With --cbz: target device profile (default: nexus7, 800x1280)"
+        default="800x1280",
+        help="With --cbz: screen resolution profile, WIDTHxHEIGHT in portrait (default: 800x1280; see DEVICES in cbz.py)"
     )
 
     parser.add_argument(
@@ -200,9 +207,6 @@ def main():
     )
     
     args = parser.parse_args()
-
-    if args.epub2_compat:
-        print("Warning: --epub2-compat is not implemented yet and is ignored", file=sys.stderr)
 
     args.online = args.online or args.online_replace
 
@@ -228,6 +232,19 @@ def main():
                              args.device, args.webp)
         print_cbz(rows)
         sys.exit(1 if any(isinstance(r, str) and r.startswith(("failed", "output")) for _, r in rows) else 0)
+
+    # ========== EPUB TO CBZ MODE ==========
+    if args.epub_to_cbz:
+        from fruscio_toolkit.cbz import convert_path
+        if not Path(args.epub_to_cbz).exists():
+            print(f"Error: not found: {args.epub_to_cbz}", file=sys.stderr)
+            sys.exit(1)
+        name, r = convert_path(Path(args.epub_to_cbz), Path(args.output) if args.output else None)[0]
+        if isinstance(r, str):
+            print(f"{name}: {r}")
+            sys.exit(1)
+        print(f"{name}: {r.pages} pages, {r.before / 1e6:.1f} MB -> {r.after / 1e6:.1f} MB")
+        sys.exit(0)
 
     # ========== SINGLE FILE MODE ==========
     if not args.epub:
@@ -510,6 +527,24 @@ def main():
         else:
             print("Warning: final repair pass failed, skipping", file=sys.stderr)
     
+    # EPUB 2 is written last of the repairs, because they all upgrade to EPUB 3; the text guard still applies
+    if args.epub2:
+        from fruscio_toolkit.epub2 import to_epub2
+        phase_output = str(tmp_dir / f"{epub_path.stem}_e2.epub")
+        try:
+            to_epub2(current_epub, phase_output)
+            ok = guard.accept("EPUB 2", phase_output)
+        except Exception as e:
+            ok = False
+            report.warnings.append(f"EPUB 2 conversion failed: {e}")
+        if ok:
+            file_tracker.register_phase_output(8, phase_output)
+            current_epub = phase_output
+            if args.verbose:
+                print("\nConverted to EPUB 2.0.1")
+        else:
+            print("Warning: EPUB 2 conversion discarded, the output stays EPUB 3", file=sys.stderr)
+
     # Run Phase 7 if requested (validation + F1 scoring)
     if "7" in phases:
         if args.verbose:
