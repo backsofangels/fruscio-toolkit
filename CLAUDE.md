@@ -1,6 +1,6 @@
 # Fruscio Toolkit
 
-Local web page (`fruscio-toolkit --serve`) that brings badly made EPUBs to EPUB 3, works on many books at once and optimizes CBZ and CBR comics for a screen. Made for the Fruscio reader (Android), works on its own. The page is the only user interface; `main.py` is the engine it runs, one subprocess per book. Docs: `README.md` and `wiki/`.
+Local web page (`fruscio-toolkit --serve`) that brings badly made EPUBs to EPUB 3, works on many books at once and optimizes CBZ and CBR comics, and converts EPUB comics to CBZ for a screen. Made for the Fruscio reader (Android), works on its own. The page is the only user interface; `main.py` is the engine it runs, one subprocess per book. Docs: `README.md` and `wiki/`.
 
 ## Commands
 

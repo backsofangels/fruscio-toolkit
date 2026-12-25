@@ -34,7 +34,7 @@ STEPS = {"0": "Look at the book", "R": "Repair the structure", "L": "Rebuild par
          "2": "Find the headings", "3": "Split into chapter files", "4": "Rebuild the contents", "5": "Fix typography",
          "6": "Tidy the styles", "7": "Check the result", "O": "Look up details online"}
 TROUBLE = re.compile(r"fail|could not|error|timed out|discard|unreachable|refus", re.I)
-JOBS = {"epub": (".epub",), "cbz": (".cbz", ".cbr"), "check": (".epub",)}
+JOBS = {"epub": (".epub",), "cbz": (".cbz", ".cbr"), "convert": (".epub",), "check": (".epub",)}
 
 
 def clean_name(name: str) -> str:
@@ -100,7 +100,7 @@ class Run:
             f["state"] = "running"
             started = time.time()
             try:
-                {"epub": self.fix, "cbz": self.shrink, "check": self.check}[self.job](i, f)
+                {"epub": self.fix, "cbz": self.shrink, "convert": self.convert, "check": self.check}[self.job](i, f)
             except Exception as e:  # one bad book must not end the run
                 f["state"], f["error"] = "failed", clean_error(str(e), self.root)
             f["seconds"] = round(time.time() - started, 1)
@@ -214,6 +214,24 @@ class Run:
             return
         f["output"] = target.name
         f["state"] = "warn" if f["notes"] else "done"
+
+    def convert(self, i, f):
+        out_dir = self.root / "out" / str(i)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        target = out_dir / f"{Path(f['name']).stem}.cbz"
+        self.step(f, "pages", "Take the pictures in reading order")
+        for line in self.execute(f, ["--epub-to-cbz", f["src"], "--output", str(target)]):
+            if m := re.search(r"(\d+) pages, ([\d.]+) MB -> ([\d.]+) MB", line):
+                f["before"], f["after"] = {"size": float(m[2]), "pages": int(m[1])}, {"size": float(m[3]), "pages": int(m[1])}
+        self.close_steps(f)
+        if self.interrupted(i, f):
+            return
+        if f["state"] == "failed":
+            return
+        if not target.exists():
+            f["state"] = "stopped" if self.stop else "failed"
+            return
+        f["output"], f["state"] = target.name, "done"
 
     def check(self, i, f):
         row = audit_file(Path(f["src"]), Path(f["src"]).parent)

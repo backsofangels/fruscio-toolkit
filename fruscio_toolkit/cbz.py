@@ -8,12 +8,14 @@ them faster). Needs Pillow.
 
 import io
 import os
+import posixpath
 import re
 import shutil
 import subprocess
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import unquote
 from zipfile import ZIP_STORED, BadZipFile, ZipFile, is_zipfile
 
 from PIL import Image, ImageOps
@@ -158,10 +160,87 @@ def _unpack_rar(src: Path, dest: Path) -> None:
         raise RuntimeError(f"The .cbr could not be unpacked: {last.strip() or 'exit code ' + str(done.returncode)}")
 
 
+def is_epub(src) -> bool:
+    try:
+        with ZipFile(src) as z:
+            return "META-INF/container.xml" in z.namelist()
+    except (BadZipFile, OSError):
+        return False
+
+
+def _attr(tag: str, name: str) -> str | None:
+    m = re.search(rf"""\b{name}\s*=\s*(?:"([^"]*)"|'([^']*)')""", tag, re.I)
+    return (m[1] if m[1] is not None else m[2]) if m else None
+
+
+def epub_pages(z: ZipFile) -> list[str]:
+    """The images of an EPUB comic in reading order: each spine page, the images it shows, first appearance only.
+    Falls back to the manifest order when no page names an image."""
+    names = set(z.namelist())
+    opf = _attr(z.read("META-INF/container.xml").decode("utf-8", "replace"), "full-path")
+    if not opf or opf not in names:
+        raise ValueError("This EPUB has no package file.")
+    text = z.read(opf).decode("utf-8", "replace")
+    base = posixpath.dirname(opf)
+    path = lambda href, rel=base: posixpath.normpath(posixpath.join(rel, unquote(href.split("#")[0])))
+    items = {}
+    for tag in re.findall(r"<(?:\w+:)?item\b[^>]*>", text):
+        if (i := _attr(tag, "id")) and (h := _attr(tag, "href")):
+            items[i] = (path(h), (_attr(tag, "media-type") or "").lower())
+    order = [items[i][0] for i in (_attr(t, "idref") for t in re.findall(r"<(?:\w+:)?itemref\b[^>]*>", text)) if i in items]
+    found: list[str] = []
+    for page in order:
+        if page not in names:
+            continue
+        html = z.read(page).decode("utf-8", "replace")
+        for tag in re.findall(r"<(?:\w+:)?(?:img|image)\b[^>]*>", html, re.I):
+            href = _attr(tag, "src") or _attr(tag, "xlink:href") or _attr(tag, "href")
+            if href and not re.match(r"(?i)(data|https?):", href):
+                img = path(href, posixpath.dirname(page))
+                if img in names and img.lower().endswith(IMAGE_EXT) and img not in found:
+                    found.append(img)
+    if not found:
+        found = [p for p, _ in items.values() if p in names and p.lower().endswith(IMAGE_EXT)]
+    if not found:
+        raise ValueError("No comic pages found in this EPUB.")
+    return found
+
+
+def _epub_as_cbz(src: Path, out: Path) -> int:
+    """Writes the pictures of an EPUB comic to out as a CBZ, untouched. Returns the page count."""
+    with ZipFile(src) as z, ZipFile(out, "w") as zout:
+        pages = epub_pages(z)
+        for n, name in enumerate(pages, 1):  # numbered, so the reading order is the name order
+            zout.writestr(f"{n:05d}{posixpath.splitext(name)[1].lower()}", z.read(name), compress_type=ZIP_STORED)
+    return len(pages)
+
+
+def convert_path(src: Path, output: Path | None) -> list[tuple[str, CbzResult | str]]:
+    """One EPUB comic to a CBZ with the same pictures. Returns [(name, result or error text)]. Never writes over the input."""
+    src = Path(src)
+    target = Path(output) if output else Path(f"{src.stem}.cbz")
+    if target.resolve() == src.resolve():
+        return [(src.name, "output is the input: refused")]
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if not is_epub(src):
+            raise ValueError("This is not an EPUB file.")
+        pages = _epub_as_cbz(src, target)
+    except (BadZipFile, OSError, ValueError) as e:
+        target.unlink(missing_ok=True)
+        return [(src.name, f"failed: {e}")]
+    return [(src.name, CbzResult(pages=pages, before=src.stat().st_size, after=target.stat().st_size))]
+
+
 def as_zip(src: Path, work: Path) -> Path:
-    """The comic as a ZIP: the file itself when it is one (many .cbr are), or a copy unpacked from a RAR into work."""
+    """The comic as a ZIP: the file itself when it is one (many .cbr are), the pages of an EPUB comic in reading
+    order, or a copy unpacked from a RAR into work."""
     if is_zipfile(src):
-        return src
+        if not is_epub(src):
+            return src
+        out = work / "comic.cbz"
+        _epub_as_cbz(src, out)
+        return out
     with open(src, "rb") as fh:
         if not fh.read(8).startswith(RAR_MAGIC):
             raise ValueError("This is not a ZIP or RAR comic archive.")

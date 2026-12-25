@@ -148,6 +148,46 @@ class TestCbz(unittest.TestCase):
             self.assertLessEqual(img.size, (800, 1280))
         self.assertIsNone(sample_page(str(src), "1600x2560"))
 
+    def epub(self, pages, cover_first=True):
+        """pages: [(xhtml name, image name)] in spine order; images are in the manifest in another order."""
+        path = self.tmp / "c.epub"
+        imgs = {img: jpeg(1600, 2400) for _, img in pages}
+        with ZipFile(path, "w") as z:
+            z.writestr("mimetype", "application/epub+zip")
+            z.writestr("META-INF/container.xml", '<container><rootfiles><rootfile full-path="OEBPS/c.opf"/></rootfiles></container>')
+            manifest = "".join(f'<item id="p{i}" href="{p}" media-type="application/xhtml+xml"/>' for i, (p, _) in enumerate(pages))
+            manifest += "".join(f'<item id="i{i}" href="{n}" media-type="image/jpeg"/>' for i, n in enumerate(sorted(imgs, reverse=True)))
+            spine = "".join(f'<itemref idref="p{i}"/>' for i in range(len(pages)))
+            z.writestr("OEBPS/c.opf", f"<package><manifest>{manifest}</manifest><spine>{spine}</spine></package>")
+            for p, n in pages:
+                z.writestr("OEBPS/" + p, f'<html><body><img src="{n}" alt=""/><img src="{n}" alt=""/></body></html>')
+            for n, data in imgs.items():
+                z.writestr("OEBPS/" + n, data)
+        return path
+
+    def test_an_epub_comic_gives_its_pictures_in_reading_order(self):
+        from fruscio_toolkit.cbz import convert_path
+        src = self.epub([("a.xhtml", "z.jpg"), ("b.xhtml", "m.jpg"), ("c.xhtml", "a.jpg")])
+        out = self.tmp / "out" / "c.cbz"
+        name, res = convert_path(src, out)[0]
+        self.assertEqual(res.pages, 3)
+        with ZipFile(out) as z, ZipFile(src) as e:
+            self.assertEqual(z.namelist(), ["00001.jpg", "00002.jpg", "00003.jpg"])
+            self.assertEqual(z.read("00001.jpg"), e.read("OEBPS/z.jpg"))  # the first page, not the first name
+            self.assertEqual(z.read("00003.jpg"), e.read("OEBPS/a.jpg"))
+        self.assertEqual(convert_path(src, src)[0][1], "output is the input: refused")
+        self.assertIn("not an EPUB", convert_path(self.cbz(), self.tmp / "x.cbz")[0][1])
+
+    def test_an_epub_without_pictures_is_refused(self):
+        from fruscio_toolkit.cbz import convert_path
+        path = self.tmp / "t.epub"
+        with ZipFile(path, "w") as z:
+            z.writestr("META-INF/container.xml", '<container><rootfile full-path="c.opf"/></container>')
+            z.writestr("c.opf", "<package><manifest/><spine/></package>")
+        name, res = convert_path(path, self.tmp / "t.cbz")[0]
+        self.assertIn("No comic pages", res)
+        self.assertFalse((self.tmp / "t.cbz").exists())
+
     def test_a_zip_named_cbr_is_read_as_the_zip_it_is(self):
         from fruscio_toolkit.cbz import optimize_path
         src = self.cbz("book.cbr")

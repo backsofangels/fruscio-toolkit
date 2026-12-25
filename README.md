@@ -59,7 +59,7 @@ python main.py --serve
 
 ## Use
 
-Pick a job: **Fix books**, **Shrink comics** or **Check books**. Add up to 50 files at a time (each is uploaded when you add it; drag or use Move up and Move down to set the order), run, and download each result or all of them as a zip. Originals are never touched. **Clear results** deletes the results and uploaded copies without stopping the server. Each fixed book has a panel that compares the cover and the contents before and after. The port is 8737 when free (otherwise any free one), so the browser keeps your saved options between runs; `--port` picks another. The online lookup is never remembered.
+Pick a job: **Fix books**, **Shrink comics**, **Convert** (an EPUB comic to a CBZ) or **Check books**. Add up to 50 files at a time (each is uploaded when you add it; drag or use Move up and Move down to set the order), run, and download each result or all of them as a zip. Originals are never touched. **Clear results** deletes the results and uploaded copies without stopping the server. Each fixed book has a panel that compares the cover and the contents before and after. The port is 8737 when free (otherwise any free one), so the browser keeps your saved options between runs; `--port` picks another. The online lookup is never remembered.
 
 The page uploads a copy of each file to a server that listens on `127.0.0.1` only, behind a random token in the address. The copies are deleted when you stop the server. Standard library only, no extra install.
 

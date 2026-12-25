@@ -56,6 +56,20 @@ class TestWeb(unittest.TestCase):
             time.sleep(0.5)
         self.fail("run did not finish")
 
+    def test_convert_turns_an_epub_comic_into_a_cbz(self):
+        from tests.test_cbz import jpeg
+        path = Path(self.tmp.name) / "comic.epub"
+        with ZipFile(path, "w") as z:
+            z.writestr("META-INF/container.xml", '<container><rootfile full-path="c.opf"/></container>')
+            z.writestr("c.opf", '<package><manifest><item id="p" href="p.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="p"/></spine></package>')
+            z.writestr("p.xhtml", '<html><body><img src="a.jpg"/></body></html>')
+            z.writestr("a.jpg", jpeg(100, 150))
+        rid, run = self.go("convert", [self.upload("comic.epub", path.read_bytes())])
+        f = run["files"][0]
+        self.assertEqual((f["state"], f["output"]), ("done", "comic.cbz"))
+        self.assertEqual(f["after"]["pages"], 1)
+        self.assertEqual(self.call(f"files/{rid}/0")[0], 200)
+
     def test_the_page_needs_the_token_and_a_local_host(self):
         self.assertEqual(self.call("")[0], 200)
         self.assertEqual(self.call("app.js")[0], 200)

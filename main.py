@@ -175,6 +175,13 @@ def main():
     )
 
     parser.add_argument(
+        "--epub-to-cbz",
+        default=None,
+        metavar="PATH",
+        help="Convert an EPUB comic to a CBZ with the same pictures, in reading order. Output: --output (default: <name>.cbz)"
+    )
+
+    parser.add_argument(
         "--webp",
         action="store_true",
         help="With --cbz: re-encode resized pages as WebP (smaller; the reader must support it)"
@@ -225,6 +232,19 @@ def main():
                              args.device, args.webp)
         print_cbz(rows)
         sys.exit(1 if any(isinstance(r, str) and r.startswith(("failed", "output")) for _, r in rows) else 0)
+
+    # ========== EPUB TO CBZ MODE ==========
+    if args.epub_to_cbz:
+        from fruscio_toolkit.cbz import convert_path
+        if not Path(args.epub_to_cbz).exists():
+            print(f"Error: not found: {args.epub_to_cbz}", file=sys.stderr)
+            sys.exit(1)
+        name, r = convert_path(Path(args.epub_to_cbz), Path(args.output) if args.output else None)[0]
+        if isinstance(r, str):
+            print(f"{name}: {r}")
+            sys.exit(1)
+        print(f"{name}: {r.pages} pages, {r.before / 1e6:.1f} MB -> {r.after / 1e6:.1f} MB")
+        sys.exit(0)
 
     # ========== SINGLE FILE MODE ==========
     if not args.epub:

@@ -4,7 +4,7 @@ title: Shrink comics
 description: Make a CBZ smaller for a tablet by resizing its pages to the screen.
 ---
 
-Choose **Shrink comics** and add your CBZ or CBR files. Pages bigger than the device screen are resized and saved again as JPEG at quality 85. The pages stay in natural order. The result for `comic.cbz` is `comic_800x1280.cbz`, named after the screen you chose.
+Choose **Shrink comics** and add your CBZ or CBR files. For an EPUB comic, convert it to CBZ first with **Convert**. Pages bigger than the device screen are resized and saved again as JPEG at quality 85. The pages stay in natural order. The result for `comic.cbz` is `comic_800x1280.cbz`, named after the screen you chose.
 
 It needs Pillow: install the `cbz` extra, as in [Install](../install/).
 

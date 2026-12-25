@@ -8,7 +8,7 @@ Start it with `fruscio-toolkit --serve`. Your browser opens a page served from y
 
 ## How it works
 
-1. Pick a job on the left: **Fix books**, **Shrink comics** or **Check books**.
+1. Pick a job on the left: **Fix books**, **Shrink comics**, **Convert** or **Check books**.
 2. Add files with **Pick files** or drop them on the page. You can add up to 50 at a time. Each file is uploaded as soon as you add it.
 3. Put the files in the order you want, by dragging a row or with **Move up** and **Move down**. **Remove** takes a file out and deletes its copy.
 4. Set the options, then press the button. Each book gets its own card.
@@ -40,6 +40,6 @@ The page remembers your options and the last job you used, in your browser. The 
 | Check the result with epubcheck | Needs Java |
 | Save as EPUB 2 | Writes EPUB 2.0.1 for readers that cannot open EPUB 3 |
 
-**Shrink comics** has the screen resolution and a WebP choice, and the list tells you how many pages are bigger than the screen. **Check books** has no options: it lists what is wrong and changes nothing.
+**Shrink comics** has the screen resolution and a WebP choice, and the list tells you how many pages are bigger than the screen. **Convert** has no options yet. **Check books** has no options: it lists what is wrong and changes nothing.
 
 Behind the page, [each book is processed by a separate run of the same engine](../how-it-works/#the-web-server), so a failure in one book never stops the others.

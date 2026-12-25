@@ -13,6 +13,7 @@
     <form class="jobs" aria-label="Jobs">
       <label class="job"><input type="radio" name="job" value="epub" checked><span class="job-name">Fix books</span><span class="job-hint">EPUB</span></label>
       <label class="job"><input type="radio" name="job" value="cbz"><span class="job-name">Shrink comics</span><span class="job-hint">CBZ, CBR</span></label>
+      <label class="job"><input type="radio" name="job" value="convert"><span class="job-name">Convert</span><span class="job-hint">EPUB to CBZ</span></label>
       <label class="job"><input type="radio" name="job" value="check"><span class="job-name">Check books</span><span class="job-hint">EPUB</span></label>
     </form>
     <p class="shelf-note">Runs on this computer. Files you add are deleted when you close it.</p>
@@ -71,6 +72,10 @@
           </label>
           <label class="check"><input type="checkbox" name="webp"><span class="label">Smaller files (WebP)</span>
             <span class="help">About a third smaller than JPEG. Your reader must support WebP.</span></label>
+        </fieldset>
+        <fieldset data-job="convert" hidden>
+          <legend>Options</legend>
+          <p class="help flat">Turns an EPUB comic into a CBZ with the same pictures, in reading order. Text and layout are left out. To make the pages smaller for a screen, shrink the CBZ afterwards.</p>
         </fieldset>
         <fieldset data-job="check" hidden>
           <legend>Options</legend>

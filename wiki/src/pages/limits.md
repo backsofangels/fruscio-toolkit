@@ -6,6 +6,7 @@ description: The limits of the toolkit, so you know what to expect.
 
 - It does not read PDFs. Step L is for EPUBs that were already converted from PDF.
 - It does not rebuild what a file lost. Italics, dialogue and notes that are missing stay missing.
+- Convert turns an EPUB comic into a CBZ by its pictures alone: text pages, pop-up panels and other layout of a fixed-layout EPUB are lost.
 - It reads CBR files only when 7-Zip, UnRAR or bsdtar is installed. Windows 10 and later have bsdtar.
 - EPUB 2 output loses what EPUB 2 cannot say: `epub:type` semantics, accessibility attributes and HTML5 elements. The text stays.
 - French and Spanish typography covers quotes and spaces before punctuation only.

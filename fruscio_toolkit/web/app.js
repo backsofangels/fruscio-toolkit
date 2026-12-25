@@ -1,9 +1,9 @@
 "use strict";
 const MAX_FILES = 50;
-const EXT = { epub: [".epub"], cbz: [".cbz", ".cbr"], check: [".epub"] };
-const GO = { epub: "Fix books", cbz: "Shrink comics", check: "Check books" };
+const EXT = { epub: [".epub"], cbz: [".cbz", ".cbr"], convert: [".epub"], check: [".epub"] };
+const GO = { epub: "Fix books", cbz: "Shrink comics", convert: "Convert to CBZ", check: "Check books" };
 // What the resting page calls things, per job. The heading and the empty card follow the job.
-const WORDS = { epub: ["Books", "book", "Problems found", "Contents entries"], cbz: ["Comics", "comic", "Size", "Pages"], check: ["Books", "book", "Problems found", "Contents entries"] };
+const WORDS = { epub: ["Books", "book", "Problems found", "Contents entries"], cbz: ["Comics", "comic", "Size", "Pages"], convert: ["Comics", "comic", "Size", "Pages"], check: ["Books", "book", "Problems found", "Contents entries"] };
 const STAMPS = { done: "Done", warn: "Done with warnings", failed: "Failed", stopped: "Stopped" };
 const LEVELS = ["has errors", "valid", "real contents", "real contents and paragraphs"];
 const ROW = "application/x-fruscio-row";
@@ -273,7 +273,7 @@ function cardFor(run, f, i) {
   } else if (f.before && f.after) {
     card.append(el("table", { class: "condition" }, el("thead", {}, el("tr", {}, el("th", { text: "Condition" }), el("th", { text: "Before" }), el("th", { text: "After" }))),
       el("tbody", {}, el("tr", {}, el("th", { scope: "row", text: "Size" }), el("td", { text: `${f.before.size} MB` }), el("td", { class: f.after.size > f.before.size ? "worse" : "better", text: `${f.after.size} MB` })),
-        el("tr", {}, el("th", { scope: "row", text: "Pages" }), el("td", { text: f.before.pages }), el("td", { text: `${f.after.resized} resized` })))));
+        el("tr", {}, el("th", { scope: "row", text: "Pages" }), el("td", { text: f.before.pages }), el("td", { text: f.after.resized != null ? `${f.after.resized} resized` : `${f.after.pages} pages` })))));
   }
 
   if (f.audit) {
